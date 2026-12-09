@@ -1,0 +1,802 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// ==========================================
+// 1. AUTHENTICATION, RBAC & EMPLOYEES
+// ==========================================
+
+model Role {
+  id          Int              @id @default(autoincrement())
+  name        String           @unique // SUPER_ADMIN, STORE_MANAGER, CASHIER, INVENTORY_MANAGER
+  displayName String
+  description String?
+  isSystem    Boolean          @default(true)
+  createdAt   DateTime         @default(now())
+  updatedAt   DateTime         @updatedAt
+  users       User[]
+  permissions RolePermission[]
+
+  @@map("roles")
+}
+
+model Permission {
+  id          Int              @id @default(autoincrement())
+  code        String           @unique // e.g. products.write, pos.checkout, reports.financial
+  module      String
+  description String?
+  roles       RolePermission[]
+
+  @@map("permissions")
+}
+
+model RolePermission {
+  roleId       Int
+  permissionId Int
+  role         Role       @relation(fields: [roleId], references: [id], onDelete: Cascade)
+  permission   Permission @relation(fields: [permissionId], references: [id], onDelete: Cascade)
+
+  @@id([roleId, permissionId])
+  @@map("role_permissions")
+}
+
+model User {
+  id           Int       @id @default(autoincrement())
+  email        String    @unique
+  passwordHash String
+  fullName     String
+  phone        String?
+  roleId       Int
+  role         Role      @relation(fields: [roleId], references: [id])
+  isActive     Boolean   @default(true)
+  lastLoginAt  DateTime?
+  isDemo       Boolean   @default(false)
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+
+  employee              Employee?
+  inventoryTransactions InventoryTransaction[]
+  purchaseOrdersCreated PurchaseOrder[]        @relation("POCreatedBy")
+  purchaseOrdersApproved PurchaseOrder[]       @relation("POApprovedBy")
+  goodsReceipts         GoodsReceipt[]
+  supplierPayments      SupplierPayment[]
+  sales                 Sale[]
+  saleReturns           SaleReturn[]
+  customerLedgerEntries CustomerLedger[]
+  expenses              Expense[]
+  auditLogs             AuditLog[]
+  loginHistory          LoginHistory[]
+
+  @@index([roleId])
+  @@map("users")
+}
+
+model Employee {
+  id           Int       @id @default(autoincrement())
+  employeeCode String    @unique
+  userId       Int       @unique
+  user         User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  designation  String
+  department   String?
+  joiningDate  DateTime  @default(now())
+  salary       Decimal?  @db.Decimal(12, 2)
+  address      String?
+  emergencyContact String?
+  status       String    @default("ACTIVE") // ACTIVE, ON_LEAVE, INACTIVE
+  isDemo       Boolean   @default(false)
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+
+  @@map("employees")
+}
+
+model LoginHistory {
+  id        Int      @id @default(autoincrement())
+  userId    Int
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  ipAddress String?
+  userAgent String?
+  success   Boolean  @default(true)
+  createdAt DateTime @default(now())
+
+  @@index([userId, createdAt])
+  @@map("login_history")
+}
+
+// ==========================================
+// 2. CATALOG & PRODUCTS
+// ==========================================
+
+model Category {
+  id          Int       @id @default(autoincrement())
+  name        String    @unique
+  slug        String    @unique
+  description String?
+  isActive    Boolean   @default(true)
+  isDemo      Boolean   @default(false)
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+  products    Product[]
+
+  @@map("categories")
+}
+
+model Brand {
+  id          Int       @id @default(autoincrement())
+  name        String    @unique
+  description String?
+  isActive    Boolean   @default(true)
+  isDemo      Boolean   @default(false)
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+  products    Product[]
+
+  @@map("brands")
+}
+
+model Unit {
+  id        Int       @id @default(autoincrement())
+  name      String    @unique // Pieces, Kilograms, Grams, Litres, Millilitres, Packets, Boxes, Bottles
+  shortCode String    @unique // pcs, kg, g, L, ml, pkt, box, btl
+  allowDecimal Boolean @default(false)
+  isDemo    Boolean   @default(false)
+  createdAt DateTime  @default(now())
+  products  Product[]
+
+  @@map("units")
+}
+
+model Product {
+  id            Int      @id @default(autoincrement())
+  name          String
+  sku           String   @unique
+  barcode       String?  @unique
+  categoryId    Int
+  category      Category @relation(fields: [categoryId], references: [id])
+  brandId       Int?
+  brand         Brand?   @relation(fields: [brandId], references: [id])
+  unitId        Int
+  unit          Unit     @relation(fields: [unitId], references: [id])
+  description   String?
+  purchasePrice Decimal  @db.Decimal(12, 2)
+  sellingPrice  Decimal  @db.Decimal(12, 2)
+  mrp           Decimal  @db.Decimal(12, 2)
+  taxRate       Decimal  @default(0) @db.Decimal(5, 2) // GST %
+  hsnCode       String?
+  minStockLevel Decimal  @default(10) @db.Decimal(12, 3)
+  imageUrl      String?
+  trackExpiry   Boolean  @default(true)
+  isActive      Boolean  @default(true)
+  isDemo        Boolean  @default(false)
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  batches               ProductBatch[]
+  inventoryTransactions InventoryTransaction[]
+  supplierProducts      SupplierProduct[]
+  purchaseOrderItems    PurchaseOrderItem[]
+  goodsReceiptItems     GoodsReceiptItem[]
+  purchaseReturnItems   PurchaseReturnItem[]
+  saleItems             SaleItem[]
+  saleReturnItems       SaleReturnItem[]
+  onlineOrderItems      OnlineOrderItem[]
+
+  @@index([categoryId])
+  @@index([brandId])
+  @@index([name])
+  @@map("products")
+}
+
+// ==========================================
+// 3. INVENTORY & BATCH EXPIRY MANAGEMENT
+// ==========================================
+
+model ProductBatch {
+  id               Int       @id @default(autoincrement())
+  batchNumber      String
+  productId        Int
+  product          Product   @relation(fields: [productId], references: [id])
+  supplierId       Int?
+  supplier         Supplier? @relation(fields: [supplierId], references: [id])
+  goodsReceiptId   Int?
+  goodsReceipt     GoodsReceipt? @relation(fields: [goodsReceiptId], references: [id])
+  mfgDate          DateTime?
+  expiryDate       DateTime?
+  quantityReceived Decimal   @db.Decimal(12, 3)
+  availableQty     Decimal   @db.Decimal(12, 3)
+  reservedQty      Decimal   @default(0) @db.Decimal(12, 3)
+  costPrice        Decimal   @db.Decimal(12, 2)
+  location         String    @default("MAIN_STORE") // MAIN_STORE, GODOWN, COLD_STORAGE
+  status           String    @default("ACTIVE") // ACTIVE, EXPIRED, DEPLETED, DISCARDED
+  isDemo           Boolean   @default(false)
+  createdAt        DateTime  @default(now())
+  updatedAt        DateTime  @updatedAt
+
+  inventoryTransactions InventoryTransaction[]
+  goodsReceiptItems     GoodsReceiptItem[]
+  saleItems             SaleItem[]
+
+  @@unique([productId, batchNumber, location])
+  @@index([productId, expiryDate])
+  @@index([expiryDate])
+  @@map("product_batches")
+}
+
+model InventoryTransaction {
+  id            Int           @id @default(autoincrement())
+  productId     Int
+  product       Product       @relation(fields: [productId], references: [id])
+  batchId       Int?
+  batch         ProductBatch? @relation(fields: [batchId], references: [id])
+  type          String        // STOCK_IN, STOCK_OUT, SALE, SALE_RETURN, PURCHASE_RECEIPT, PURCHASE_RETURN, ADJUSTMENT, DAMAGE, EXPIRY_DISCARD, TRANSFER_IN, TRANSFER_OUT, RESERVE, RELEASE_RESERVE
+  quantityChange Decimal      @db.Decimal(12, 3)
+  balanceAfter  Decimal       @db.Decimal(12, 3)
+  unitCost      Decimal?      @db.Decimal(12, 2)
+  location      String        @default("MAIN_STORE")
+  referenceType String?       // SALE, PURCHASE_ORDER, GOODS_RECEIPT, SALE_RETURN, MANUAL_ADJUSTMENT, ONLINE_ORDER
+  referenceId   Int?
+  reason        String?
+  createdById   Int?
+  createdBy     User?         @relation(fields: [createdById], references: [id])
+  isDemo        Boolean       @default(false)
+  createdAt     DateTime      @default(now())
+
+  @@index([productId, createdAt])
+  @@index([type])
+  @@map("inventory_transactions")
+}
+
+// ==========================================
+// 4. SUPPLIERS & PURCHASING
+// ==========================================
+
+model Supplier {
+  id               Int      @id @default(autoincrement())
+  supplierCode     String   @unique
+  businessName     String
+  contactPerson    String?
+  phone            String
+  email            String?
+  address          String?
+  city             String?
+  state            String?
+  gstin            String?
+  paymentTermsDays Int      @default(30)
+  isActive         Boolean  @default(true)
+  isDemo           Boolean  @default(false)
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
+
+  batches          ProductBatch[]
+  supplierProducts SupplierProduct[]
+  purchaseOrders   PurchaseOrder[]
+  goodsReceipts    GoodsReceipt[]
+  payments         SupplierPayment[]
+  purchaseReturns  PurchaseReturn[]
+
+  @@map("suppliers")
+}
+
+model SupplierProduct {
+  id          Int      @id @default(autoincrement())
+  supplierId  Int
+  supplier    Supplier @relation(fields: [supplierId], references: [id], onDelete: Cascade)
+  productId   Int
+  product     Product  @relation(fields: [productId], references: [id], onDelete: Cascade)
+  supplierSku String?
+  supplyPrice Decimal? @db.Decimal(12, 2)
+  isPreferred Boolean  @default(false)
+  createdAt   DateTime @default(now())
+
+  @@unique([supplierId, productId])
+  @@index([productId])
+  @@map("supplier_products")
+}
+
+model PurchaseOrder {
+  id             Int       @id @default(autoincrement())
+  poNumber       String    @unique
+  supplierId     Int
+  supplier       Supplier  @relation(fields: [supplierId], references: [id])
+  status         String    @default("DRAFT") // DRAFT, APPROVED, PARTIAL, RECEIVED, CANCELLED
+  trackingStatus String    @default("TO_ORDER") // TO_ORDER, DELIVERY_IN_PROGRESS, RECEIVED, VERIFIED
+  orderDate      DateTime  @default(now())
+  expectedDate   DateTime?
+  verifiedAt     DateTime?
+  verifiedById   Int?
+  subtotal       Decimal   @db.Decimal(12, 2)
+  taxAmount    Decimal   @db.Decimal(12, 2)
+  totalAmount  Decimal   @db.Decimal(12, 2)
+  notes        String?
+  createdById  Int
+  createdBy    User      @relation("POCreatedBy", fields: [createdById], references: [id])
+  approvedById Int?
+  approvedBy   User?     @relation("POApprovedBy", fields: [approvedById], references: [id])
+  approvedAt   DateTime?
+  isDemo       Boolean   @default(false)
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+
+  items         PurchaseOrderItem[]
+  goodsReceipts GoodsReceipt[]
+
+  @@index([supplierId, status])
+  @@map("purchase_orders")
+}
+
+model PurchaseOrderItem {
+  id              Int           @id @default(autoincrement())
+  purchaseOrderId Int
+  purchaseOrder   PurchaseOrder @relation(fields: [purchaseOrderId], references: [id], onDelete: Cascade)
+  productId       Int
+  product         Product       @relation(fields: [productId], references: [id])
+  orderedQty      Decimal       @db.Decimal(12, 3)
+  receivedQty     Decimal       @default(0) @db.Decimal(12, 3)
+  unitCost        Decimal       @db.Decimal(12, 2)
+  taxRate         Decimal       @default(0) @db.Decimal(5, 2)
+  taxAmount       Decimal       @default(0) @db.Decimal(12, 2)
+  totalAmount     Decimal       @db.Decimal(12, 2)
+
+  goodsReceiptItems GoodsReceiptItem[]
+
+  @@map("purchase_order_items")
+}
+
+model GoodsReceipt {
+  id                Int           @id @default(autoincrement())
+  receiptNumber     String        @unique
+  purchaseOrderId   Int
+  purchaseOrder     PurchaseOrder @relation(fields: [purchaseOrderId], references: [id])
+  supplierId        Int
+  supplier          Supplier      @relation(fields: [supplierId], references: [id])
+  supplierInvoiceNo String?
+  receivedDate      DateTime      @default(now())
+  subtotal          Decimal       @db.Decimal(12, 2)
+  taxAmount         Decimal       @db.Decimal(12, 2)
+  totalAmount       Decimal       @db.Decimal(12, 2)
+  notes             String?
+  receivedById      Int
+  receivedBy        User          @relation(fields: [receivedById], references: [id])
+  isDemo            Boolean       @default(false)
+  createdAt         DateTime      @default(now())
+
+  items           GoodsReceiptItem[]
+  batches         ProductBatch[]
+  payments        SupplierPayment[]
+  purchaseReturns PurchaseReturn[]
+
+  @@index([supplierId])
+  @@map("goods_receipts")
+}
+
+model GoodsReceiptItem {
+  id               Int               @id @default(autoincrement())
+  goodsReceiptId   Int
+  goodsReceipt     GoodsReceipt      @relation(fields: [goodsReceiptId], references: [id], onDelete: Cascade)
+  poItemId         Int
+  poItem           PurchaseOrderItem @relation(fields: [poItemId], references: [id])
+  productId        Int
+  product          Product           @relation(fields: [productId], references: [id])
+  batchId          Int?
+  batch            ProductBatch?     @relation(fields: [batchId], references: [id])
+  quantityReceived Decimal           @db.Decimal(12, 3)
+  unitCost         Decimal           @db.Decimal(12, 2)
+  taxRate          Decimal           @default(0) @db.Decimal(5, 2)
+  totalAmount      Decimal           @db.Decimal(12, 2)
+
+  @@map("goods_receipt_items")
+}
+
+model SupplierPayment {
+  id             Int           @id @default(autoincrement())
+  paymentNumber  String        @unique
+  supplierId     Int
+  supplier       Supplier      @relation(fields: [supplierId], references: [id])
+  goodsReceiptId Int?
+  goodsReceipt   GoodsReceipt? @relation(fields: [goodsReceiptId], references: [id])
+  amount         Decimal       @db.Decimal(12, 2)
+  method         String        // BANK_TRANSFER, UPI, CASH, CHEQUE
+  reference      String?
+  paidAt         DateTime      @default(now())
+  notes          String?
+  createdById    Int
+  createdBy      User          @relation(fields: [createdById], references: [id])
+  isDemo         Boolean       @default(false)
+  createdAt      DateTime      @default(now())
+
+  @@index([supplierId, paidAt])
+  @@map("supplier_payments")
+}
+
+model PurchaseReturn {
+  id             Int           @id @default(autoincrement())
+  returnNumber   String        @unique
+  supplierId     Int
+  supplier       Supplier      @relation(fields: [supplierId], references: [id])
+  goodsReceiptId Int?
+  goodsReceipt   GoodsReceipt? @relation(fields: [goodsReceiptId], references: [id])
+  totalAmount    Decimal       @db.Decimal(12, 2)
+  reason         String?
+  returnedAt     DateTime      @default(now())
+  isDemo         Boolean       @default(false)
+  createdAt      DateTime      @default(now())
+
+  items PurchaseReturnItem[]
+
+  @@map("purchase_returns")
+}
+
+model PurchaseReturnItem {
+  id               Int            @id @default(autoincrement())
+  purchaseReturnId Int
+  purchaseReturn   PurchaseReturn @relation(fields: [purchaseReturnId], references: [id], onDelete: Cascade)
+  productId        Int
+  product          Product        @relation(fields: [productId], references: [id])
+  quantity         Decimal        @db.Decimal(12, 3)
+  unitCost         Decimal        @db.Decimal(12, 2)
+  totalAmount      Decimal        @db.Decimal(12, 2)
+
+  @@map("purchase_return_items")
+}
+
+// ==========================================
+// 5. CUSTOMERS, LOYALTY & CREDIT LEDGER
+// ==========================================
+
+model Customer {
+  id           Int      @id @default(autoincrement())
+  customerCode String   @unique
+  fullName     String
+  phone        String   @unique
+  email        String?  @unique
+  passwordHash String?  // For online storefront customer login
+  creditLimit  Decimal  @default(5000) @db.Decimal(12, 2)
+  isActive     Boolean  @default(true)
+  isDemo       Boolean  @default(false)
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  addresses      CustomerAddress[]
+  loyaltyAccount LoyaltyAccount?
+  ledgerEntries  CustomerLedger[]
+  sales          Sale[]
+  onlineOrders   OnlineOrder[]
+
+  @@index([fullName])
+  @@map("customers")
+}
+
+model CustomerAddress {
+  id         Int      @id @default(autoincrement())
+  customerId Int
+  customer   Customer @relation(fields: [customerId], references: [id], onDelete: Cascade)
+  label      String   @default("Home")
+  line1      String
+  line2      String?
+  city       String
+  state      String   @default("Tamil Nadu")
+  pincode    String
+  isDefault  Boolean  @default(false)
+  isDemo     Boolean  @default(false)
+  createdAt  DateTime @default(now())
+
+  onlineOrders OnlineOrder[]
+
+  @@map("customer_addresses")
+}
+
+model LoyaltyAccount {
+  id             Int      @id @default(autoincrement())
+  customerId     Int      @unique
+  customer       Customer @relation(fields: [customerId], references: [id], onDelete: Cascade)
+  membershipNo   String   @unique
+  tier           String   @default("BRONZE") // BRONZE, SILVER, GOLD, PLATINUM
+  pointsBalance  Int      @default(0)
+  lifetimePoints Int      @default(0)
+  isDemo         Boolean  @default(false)
+  joinedAt       DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  transactions LoyaltyTransaction[]
+
+  @@map("loyalty_accounts")
+}
+
+model LoyaltyTransaction {
+  id               Int            @id @default(autoincrement())
+  loyaltyAccountId Int
+  loyaltyAccount   LoyaltyAccount @relation(fields: [loyaltyAccountId], references: [id], onDelete: Cascade)
+  saleId           Int?
+  sale             Sale?          @relation(fields: [saleId], references: [id])
+  type             String         // EARN, REDEEM, BONUS, ADJUSTMENT
+  points           Int            // positive for earn, negative for redeem
+  rupeeValue       Decimal        @default(0) @db.Decimal(12, 2)
+  description      String?
+  isDemo           Boolean        @default(false)
+  createdAt        DateTime       @default(now())
+
+  @@unique([saleId, type])
+  @@index([loyaltyAccountId, createdAt])
+  @@map("loyalty_transactions")
+}
+
+model CustomerLedger {
+  id            Int       @id @default(autoincrement())
+  customerId    Int
+  customer      Customer  @relation(fields: [customerId], references: [id])
+  entryType     String    // CREDIT_SALE, PAYMENT_RECEIVED, RETURN_CREDIT, ADJUSTMENT
+  debit         Decimal   @default(0) @db.Decimal(12, 2) // increases owed balance
+  credit        Decimal   @default(0) @db.Decimal(12, 2) // decreases owed balance
+  balanceAfter  Decimal   @db.Decimal(12, 2)
+  dueDate       DateTime?
+  paymentMethod String?   // CASH, UPI, CARD, BANK_TRANSFER
+  receiptNumber String?
+  referenceType String?   // SALE, PAYMENT, SALE_RETURN
+  referenceId   Int?
+  notes         String?
+  createdById   Int?
+  createdBy     User?     @relation(fields: [createdById], references: [id])
+  isDemo        Boolean   @default(false)
+  createdAt     DateTime  @default(now())
+
+  @@index([customerId, createdAt])
+  @@map("customer_ledger")
+}
+
+// ==========================================
+// 6. POINT OF SALE (POS), SALES & RETURNS
+// ==========================================
+
+model Sale {
+  id              Int       @id @default(autoincrement())
+  invoiceNumber   String    @unique
+  idempotencyKey  String?   @unique
+  customerId      Int?
+  customer        Customer? @relation(fields: [customerId], references: [id])
+  cashierId       Int
+  cashier         User      @relation(fields: [cashierId], references: [id])
+  channel         String    @default("POS") // POS, ONLINE
+  status          String    @default("COMPLETED") // COMPLETED, CANCELLED, PARTIAL_RETURN, RETURNED
+  subtotal        Decimal   @db.Decimal(12, 2)
+  discountAmount  Decimal   @default(0) @db.Decimal(12, 2)
+  loyaltyDiscount Decimal   @default(0) @db.Decimal(12, 2)
+  taxAmount       Decimal   @db.Decimal(12, 2)
+  totalAmount     Decimal   @db.Decimal(12, 2)
+  paidAmount      Decimal   @db.Decimal(12, 2)
+  creditAmount    Decimal   @default(0) @db.Decimal(12, 2)
+  notes           String?
+  cancelledAt     DateTime?
+  cancelReason    String?
+  isDemo          Boolean   @default(false)
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+
+  items               SaleItem[]
+  payments            Payment[]
+  returns             SaleReturn[]
+  loyaltyTransactions LoyaltyTransaction[]
+  onlineOrder         OnlineOrder?
+
+  @@index([createdAt])
+  @@index([customerId])
+  @@index([status])
+  @@map("sales")
+}
+
+model SaleItem {
+  id             Int           @id @default(autoincrement())
+  saleId         Int
+  sale           Sale          @relation(fields: [saleId], references: [id], onDelete: Cascade)
+  productId      Int
+  product        Product       @relation(fields: [productId], references: [id])
+  batchId        Int?
+  batch          ProductBatch? @relation(fields: [batchId], references: [id])
+  quantity       Decimal       @db.Decimal(12, 3)
+  unitPrice      Decimal       @db.Decimal(12, 2)
+  costPrice      Decimal       @db.Decimal(12, 2)
+  discountAmount Decimal       @default(0) @db.Decimal(12, 2)
+  taxRate        Decimal       @db.Decimal(5, 2)
+  taxAmount      Decimal       @db.Decimal(12, 2)
+  totalAmount    Decimal       @db.Decimal(12, 2)
+
+  returnItems SaleReturnItem[]
+
+  @@index([saleId])
+  @@index([productId])
+  @@map("sale_items")
+}
+
+model Payment {
+  id        Int      @id @default(autoincrement())
+  saleId    Int
+  sale      Sale     @relation(fields: [saleId], references: [id], onDelete: Cascade)
+  method    String   // CASH, UPI, CARD, CREDIT, LOYALTY, COD, PAY_AT_STORE
+  amount    Decimal  @db.Decimal(12, 2)
+  reference String?
+  status    String   @default("PAID") // PAID, PENDING, REFUNDED
+  isDemo    Boolean  @default(false)
+  paidAt    DateTime @default(now())
+
+  @@index([method, paidAt])
+  @@map("payments")
+}
+
+model SaleReturn {
+  id           Int      @id @default(autoincrement())
+  returnNumber String   @unique
+  saleId       Int
+  sale         Sale     @relation(fields: [saleId], references: [id])
+  totalRefund  Decimal  @db.Decimal(12, 2)
+  refundMethod String   // CASH, UPI, CREDIT_NOTE, ORIGINAL_MODE
+  reason       String
+  processedById Int
+  processedBy  User     @relation(fields: [processedById], references: [id])
+  isDemo       Boolean  @default(false)
+  createdAt    DateTime @default(now())
+
+  items SaleReturnItem[]
+
+  @@map("sale_returns")
+}
+
+model SaleReturnItem {
+  id           Int        @id @default(autoincrement())
+  saleReturnId Int
+  saleReturn   SaleReturn @relation(fields: [saleReturnId], references: [id], onDelete: Cascade)
+  saleItemId   Int
+  saleItem     SaleItem   @relation(fields: [saleItemId], references: [id])
+  productId    Int
+  product      Product    @relation(fields: [productId], references: [id])
+  quantity     Decimal    @db.Decimal(12, 3)
+  refundAmount Decimal    @db.Decimal(12, 2)
+  restockable  Boolean    @default(true)
+
+  @@map("sale_return_items")
+}
+
+// ==========================================
+// 7. ONLINE STOREFRONT ORDERS
+// ==========================================
+
+model OnlineOrder {
+  id                  Int              @id @default(autoincrement())
+  orderNumber         String           @unique
+  customerId          Int
+  customer            Customer         @relation(fields: [customerId], references: [id])
+  addressId           Int?
+  address             CustomerAddress? @relation(fields: [addressId], references: [id])
+  fulfillmentType     String           @default("DELIVERY") // DELIVERY, PICKUP
+  paymentMethod       String           @default("COD") // COD, PAY_AT_STORE
+  paymentStatus       String           @default("PENDING") // PENDING, PAID, REFUNDED
+  status              String           @default("PENDING") // PENDING, CONFIRMED, PREPARING, READY_FOR_PICKUP, OUT_FOR_DELIVERY, DELIVERED, CANCELLED
+  subtotal            Decimal          @db.Decimal(12, 2)
+  taxAmount           Decimal          @db.Decimal(12, 2)
+  deliveryFee         Decimal          @default(0) @db.Decimal(12, 2)
+  totalAmount         Decimal          @db.Decimal(12, 2)
+  deliveryPersonName  String?
+  deliveryPersonPhone String?
+  notes               String?
+  cancellationReason  String?
+  saleId              Int?             @unique
+  sale                Sale?            @relation(fields: [saleId], references: [id])
+  confirmedAt         DateTime?
+  deliveredAt         DateTime?
+  cancelledAt         DateTime?
+  isDemo              Boolean          @default(false)
+  createdAt           DateTime         @default(now())
+  updatedAt           DateTime         @updatedAt
+
+  items OnlineOrderItem[]
+
+  @@index([customerId, createdAt])
+  @@index([status])
+  @@map("online_orders")
+}
+
+model OnlineOrderItem {
+  id            Int         @id @default(autoincrement())
+  onlineOrderId Int
+  onlineOrder   OnlineOrder @relation(fields: [onlineOrderId], references: [id], onDelete: Cascade)
+  productId     Int
+  product       Product     @relation(fields: [productId], references: [id])
+  quantity      Decimal     @db.Decimal(12, 3)
+  unitPrice     Decimal     @db.Decimal(12, 2)
+  taxRate       Decimal     @db.Decimal(5, 2)
+  taxAmount     Decimal     @db.Decimal(12, 2)
+  totalAmount   Decimal     @db.Decimal(12, 2)
+
+  @@map("online_order_items")
+}
+
+// ==========================================
+// 8. NOTIFICATIONS, EXPENSES, AUDIT & SETTINGS
+// ==========================================
+
+model Notification {
+  id          Int      @id @default(autoincrement())
+  category    String   // LOW_STOCK, EXPIRY, ONLINE_ORDER, SUPPLIER_PAYMENT, CUSTOMER_CREDIT, PURCHASE_ORDER, SYSTEM
+  severity    String   @default("INFO") // INFO, WARNING, CRITICAL
+  title       String
+  message     String
+  entityType  String?
+  entityId    Int?
+  isRead      Boolean  @default(false)
+  isDemo      Boolean  @default(false)
+  createdAt   DateTime @default(now())
+
+  @@index([isRead, createdAt])
+  @@index([category])
+  @@map("notifications")
+}
+
+model Expense {
+  id          Int      @id @default(autoincrement())
+  category    String   // RENT, ELECTRICITY, SALARIES, TRANSPORT, MAINTENANCE, PACKAGING, OTHER
+  description String
+  amount      Decimal  @db.Decimal(12, 2)
+  expenseDate DateTime @default(now())
+  paymentMode String   @default("CASH")
+  reference   String?
+  createdById Int
+  createdBy   User     @relation(fields: [createdById], references: [id])
+  isDemo      Boolean  @default(false)
+  createdAt   DateTime @default(now())
+
+  @@index([expenseDate])
+  @@map("expenses")
+}
+
+model AuditLog {
+  id          Int      @id @default(autoincrement())
+  userId      Int?
+  user        User?    @relation(fields: [userId], references: [id])
+  action      String   // CREATE, UPDATE, DELETE, LOGIN, LOGOUT, CHECKOUT, CANCEL_SALE, REFUND, STOCK_ADJUST, PO_APPROVE, CREDIT_ENTRY, DEMO_RESET
+  module      String
+  entityType  String?
+  entityId    Int?
+  summary     String
+  metadata    Json?
+  ipAddress   String?
+  isDemo      Boolean  @default(false)
+  createdAt   DateTime @default(now())
+
+  @@index([module, createdAt])
+  @@index([userId, createdAt])
+  @@map("audit_logs")
+}
+
+model StoreSettings {
+  id                      Int      @id @default(1)
+  storeName               String   @default("Sri Murugan Stores (SmartMart)")
+  tagline                 String   @default("Fresh Groceries & Daily Provisions")
+  logoUrl                 String?
+  address                 String   @default("42, Bazaar Street, RS Puram, Coimbatore - 641002, Tamil Nadu")
+  phone                   String   @default("+91 98422 54321")
+  email                   String   @default("contact@srimuruganstores.in")
+  gstin                   String   @default("33AABCS1429B1Z5")
+  invoicePrefix           String   @default("SMS")
+  nextInvoiceNumber       Int      @default(1001)
+  currency                String   @default("INR")
+  currencySymbol          String   @default("₹")
+  operatingHours          String   @default("07:00 AM - 10:00 PM (Mon-Sun)")
+  defaultTaxRates         Json     @default("[0, 5, 12, 18, 28]")
+  loyaltyPointsPer100     Int      @default(2)
+  loyaltyPointValueInr    Decimal  @default(1.00) @db.Decimal(8, 2)
+  loyaltyMinRedeemPoints  Int      @default(50)
+  silverTierPoints        Int      @default(500)
+  goldTierPoints          Int      @default(1500)
+  platinumTierPoints      Int      @default(3500)
+  lowStockDefault         Int      @default(10)
+  expiryAlertDays         Int      @default(30)
+  deliveryFee             Decimal  @default(30.00) @db.Decimal(8, 2)
+  freeDeliveryThreshold   Decimal  @default(500.00) @db.Decimal(10, 2)
+  notificationPrefs       Json     @default("{\"lowStock\":true,\"expiry\":true,\"onlineOrders\":true,\"supplierDue\":true,\"creditDue\":true}")
+  updatedAt               DateTime @updatedAt
+
+  @@map("store_settings")
+}

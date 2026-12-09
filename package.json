@@ -1,0 +1,16 @@
+{
+  "name": "smartmart-erp",
+  "version": "1.0.0",
+  "private": true,
+  "description": "SmartMart – Integrated Provision Store Management System (Sri Murugan Stores)",
+  "scripts": {
+    "dev": "node scripts/dev.js",
+    "dev:server": "npm --prefix server run dev",
+    "dev:client": "npm --prefix client run dev",
+    "build:client": "npm --prefix client run build",
+    "prisma:generate": "npm --prefix server run prisma:generate",
+    "prisma:migrate": "npm --prefix server run prisma:migrate",
+    "prisma:seed": "npm --prefix server run prisma:seed",
+    "test": "npm --prefix server test"
+  }
+}
