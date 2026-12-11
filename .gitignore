@@ -1,23 +1,23 @@
 # Dependencies
 node_modules/
-server/node_modules/
-client/node_modules/
+frontend/node_modules/
+backend/node_modules/
 .npm-cache/
 
 # Environment files
 .env
 .env.*
 !.env.example
-server/.env
-server/.env.*
-!server/.env.example
-client/.env
-client/.env.*
-!client/.env.example
+frontend/.env
+frontend/.env.*
+!frontend/.env.example
+backend/.env
+backend/.env.*
+!backend/.env.example
 
 # Build outputs
 dist/
-client/dist/
+frontend/dist/
 build/
 coverage/
 
@@ -28,7 +28,7 @@ npm-debug.log*
 Thumbs.db
 
 # Uploads / backups
-server/uploads/*
-!server/uploads/.gitkeep
-server/backups/*
-!server/backups/.gitkeep
+backend/uploads/*
+!backend/uploads/.gitkeep
+backend/backups/*
+!backend/backups/.gitkeep
