@@ -26,10 +26,26 @@ const settingsRoutes = require('./routes/settingsRoutes');
 
 const app = express();
 
+app.set('trust proxy', 1);
+
+const allowedOrigins = new Set(
+  [env.clientUrl, process.env.URL, process.env.DEPLOY_PRIME_URL, process.env.SITE_URL].filter(Boolean)
+);
+
 app.use(helmet());
 app.use(
   cors({
-    origin: env.clientUrl,
+    origin(origin, callback) {
+      if (
+        !origin ||
+        env.nodeEnv !== 'production' ||
+        allowedOrigins.has(origin) ||
+        /\.netlify\.app$/i.test(origin)
+      ) {
+        return callback(null, true);
+      }
+      return callback(new AppError('Origin not allowed by CORS', 403));
+    },
     credentials: true,
   })
 );
@@ -45,6 +61,12 @@ const apiLimiter = rateLimit({
   max: 1000,
   standardHeaders: true,
   legacyHeaders: false,
+  keyGenerator: (req) =>
+    req.headers['x-nf-client-connection-ip'] ||
+    req.ip ||
+    req.headers['x-forwarded-for'] ||
+    'serverless',
+  validate: { ip: false, xForwardedForHeader: false },
 });
 app.use('/api', apiLimiter);
 

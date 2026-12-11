@@ -1,0 +1,31 @@
+[build]
+  command = "npm run build:netlify"
+  publish = "frontend/dist"
+  functions = "netlify/functions"
+
+[build.environment]
+  NODE_VERSION = "20"
+  VITE_ENABLE_BACKEND = "true"
+  VITE_API_URL = "/api"
+
+[functions]
+  node_bundler = "esbuild"
+  external_node_modules = ["@prisma/client", "prisma", "pdfkit"]
+  included_files = [
+    "backend/src/**",
+    "backend/node_modules/.prisma/**",
+    "backend/node_modules/@prisma/**",
+    "backend/node_modules/pdfkit/**"
+  ]
+
+# Proxy /api/* requests to the Express Netlify Function
+[[redirects]]
+  from = "/api/*"
+  to = "/.netlify/functions/api/:splat"
+  status = 200
+
+# Client-side React Router SPA fallback
+[[redirects]]
+  from = "/*"
+  to = "/index.html"
+  status = 200
