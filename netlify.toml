@@ -5,20 +5,16 @@
 
 [build.environment]
   NODE_VERSION = "20"
-  VITE_ENABLE_BACKEND = "true"
-  VITE_API_URL = "/api"
+  VITE_BACKEND_MODE = "supabase"
+  VITE_ENABLE_BACKEND = "false"
+  VITE_SUPABASE_URL = "https://fjpvdllmsahnccmdlqch.supabase.co/rest/v1/"
+  VITE_SUPABASE_PUBLISHABLE_KEY = "sb_publishable_ELhKJ6WRgo6ocG9_hwyn_w_Soquul80"
+  SUPABASE_PUBLISHABLE_KEY = "sb_publishable_ELhKJ6WRgo6ocG9_hwyn_w_Soquul80"
 
 [functions]
   node_bundler = "esbuild"
-  external_node_modules = ["@prisma/client", "prisma", "pdfkit"]
-  included_files = [
-    "backend/src/**",
-    "backend/node_modules/.prisma/**",
-    "backend/node_modules/@prisma/**",
-    "backend/node_modules/pdfkit/**"
-  ]
 
-# Proxy /api/* requests to the Express Netlify Function
+# Proxy /api/* requests to the Supabase-backed Netlify Function
 [[redirects]]
   from = "/api/*"
   to = "/.netlify/functions/api/:splat"
@@ -29,3 +25,13 @@
   from = "/*"
   to = "/index.html"
   status = 200
+
+[[headers]]
+  for = "/assets/*.js"
+  [headers.values]
+    Content-Type = "application/javascript; charset=utf-8"
+
+[[headers]]
+  for = "/assets/*.css"
+  [headers.values]
+    Content-Type = "text/css; charset=utf-8"

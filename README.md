@@ -66,13 +66,9 @@ npm test
 
 ---
 
-## Deploying Frontend + Backend to Netlify
+## Deploying Frontend + Supabase Backend to Netlify
 
-The repository includes `netlify.toml` and `netlify/functions/api.js` to deploy both the React frontend (`frontend/dist`) and Express + Prisma backend (`/api/*` -> Netlify Functions):
+The repository includes `netlify.toml` and `netlify/functions/api.js` pre-configured for **Supabase Cloud** (`https://fjpvdllmsahnccmdlqch.supabase.co/rest/v1/`, zero Postgres `DATABASE_URL` and zero manual Netlify Dashboard env vars required):
 
-1. Push the repository to GitHub / GitLab and connect it to a **Netlify** site (Netlify reads `netlify.toml` automatically).
-2. Add these **Environment Variables** in **Netlify → Site configuration → Environment variables**:
-   - `DATABASE_URL` — PostgreSQL connection string (e.g. Supabase pooler URI with your DB password)
-   - `JWT_SECRET` — Strong random JWT signing secret
-   - *(Optional, if using Supabase Edge Functions instead of Express backend)*: set `VITE_ENABLE_BACKEND=false`, `VITE_BACKEND_MODE=supabase`, `VITE_SUPABASE_URL`, and `VITE_SUPABASE_PUBLISHABLE_KEY`.
-3. Trigger **Deploy site**. `/api/*` routes automatically proxy to `netlify/functions/api` and SPA routes fall back to `/index.html`.
+1. Push the repository to GitHub / GitLab and connect it to a **Netlify** site (`Base directory` blank, `Build command`: `npm run build:netlify`, `Publish directory`: `frontend/dist`, `Functions directory`: `netlify/functions`).
+2. Trigger **Deploys → Clear cache and deploy site**. All build environment variables (`VITE_BACKEND_MODE`, `VITE_SUPABASE_URL`, `VITE_SUPABASE_PUBLISHABLE_KEY`) are already configured in `netlify.toml`, and `netlify/functions/api.js` serves `/api/*`.

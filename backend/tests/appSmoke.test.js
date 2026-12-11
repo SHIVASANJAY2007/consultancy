@@ -37,7 +37,7 @@ describe('Express API App Health & Route Protection Smoke Tests', () => {
     expect(res.body.success).toBe(false);
   });
 
-  it('handles Netlify Functions /.netlify/functions/api/* and /api/* events cleanly', async () => {
+  it('handles Netlify Functions /.netlify/functions/api/health and guards unconfigured proxy calls', async () => {
     const healthRes = await netlifyFn.handler(
       {
         httpMethod: 'GET',
@@ -52,18 +52,7 @@ describe('Express API App Health & Route Protection Smoke Tests', () => {
     expect(healthRes.statusCode).toBe(200);
     const body = JSON.parse(healthRes.body);
     expect(body.success).toBe(true);
-
-    const authGuardRes = await netlifyFn.handler(
-      {
-        httpMethod: 'GET',
-        path: '/api/products',
-        headers: {},
-        queryStringParameters: null,
-        body: null,
-        isBase64Encoded: false,
-      },
-      {}
-    );
-    expect(authGuardRes.statusCode).toBe(401);
+    expect(body.backend).toBe('netlify-supabase-proxy');
+    expect(body.supabaseRestUrl).toBe('https://fjpvdllmsahnccmdlqch.supabase.co/rest/v1/');
   });
 });

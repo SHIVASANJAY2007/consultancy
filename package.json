@@ -8,7 +8,7 @@
     "dev:frontend": "npm --prefix frontend run dev",
     "dev:backend": "npm --prefix backend run dev",
     "build:frontend": "npm --prefix frontend run build",
-    "build:netlify": "npm --prefix frontend install --no-audit --no-fund && npm --prefix backend install --no-audit --no-fund && npm --prefix backend run prisma:generate && npm --prefix frontend run build",
+    "build:netlify": "npm --prefix frontend install --no-audit --no-fund && npm --prefix frontend run build",
     "dev:client": "npm --prefix frontend run dev",
     "dev:server": "npm --prefix backend run dev",
     "build:client": "npm --prefix frontend run build",
