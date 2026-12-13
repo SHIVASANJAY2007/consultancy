@@ -60,15 +60,9 @@ npm run build:frontend
 npm test
 ```
 
-## Demo Credentials
-- **Staff ERP (`/login`)**: `owner@srimurugan.in` / `Password@123`
-- **Customer Storefront (`/shop`)**: `9894010001` / `Customer@123`
-
----
-
 ## Deploying Frontend + Supabase Backend to Netlify
 
-The repository includes `netlify.toml` and `netlify/functions/api.js` pre-configured for **Supabase Cloud** (`https://fjpvdllmsahnccmdlqch.supabase.co/rest/v1/`, zero Postgres `DATABASE_URL` and zero manual Netlify Dashboard env vars required):
+The repository includes `netlify.toml` and `netlify/functions/api.js` configured for **Supabase Cloud** (`netlify/functions/api.js` proxies `/api/*` requests):
 
 1. Push the repository to GitHub / GitLab and connect it to a **Netlify** site (`Base directory` blank, `Build command`: `npm run build:netlify`, `Publish directory`: `frontend/dist`, `Functions directory`: `netlify/functions`).
-2. Trigger **Deploys → Clear cache and deploy site**. All build environment variables (`VITE_BACKEND_MODE`, `VITE_SUPABASE_URL`, `VITE_SUPABASE_PUBLISHABLE_KEY`) are already configured in `netlify.toml`, and `netlify/functions/api.js` serves `/api/*`.
+2. Set `VITE_BACKEND_MODE=supabase`, `VITE_ENABLE_BACKEND=false`, `VITE_SUPABASE_URL`, `VITE_SUPABASE_PUBLISHABLE_KEY`, `SUPABASE_URL`, and `SUPABASE_PUBLISHABLE_KEY` in **Netlify Site Configuration → Environment variables**, then trigger **Deploys → Clear cache and deploy site**.

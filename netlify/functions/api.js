@@ -1,11 +1,8 @@
-const DEFAULT_SUPABASE_URL = 'https://fjpvdllmsahnccmdlqch.supabase.co';
-const DEFAULT_SUPABASE_PUBLISHABLE_KEY = 'sb_publishable_ELhKJ6WRgo6ocG9_hwyn_w_Soquul80';
-
 function getSupabaseBaseUrl() {
   const raw =
     process.env.SUPABASE_URL ||
     process.env.VITE_SUPABASE_URL ||
-    DEFAULT_SUPABASE_URL;
+    '';
   return raw.replace(/\/rest\/v1\/?.*$/i, '').replace(/\/$/, '');
 }
 
@@ -15,7 +12,7 @@ function getApiKey(eventHeaders = {}) {
     process.env.VITE_SUPABASE_PUBLISHABLE_KEY ||
     eventHeaders.apikey ||
     eventHeaders.Apikey ||
-    DEFAULT_SUPABASE_PUBLISHABLE_KEY
+    ''
   );
 }
 
@@ -52,6 +49,12 @@ exports.handler = async (event) => {
 
   const routePath = normalizePath(event.path || event.rawPath || '/');
   const supabaseUrl = getSupabaseBaseUrl();
+  if (!supabaseUrl) {
+    return jsonResponse(500, {
+      success: false,
+      message: 'SUPABASE_URL or VITE_SUPABASE_URL is not configured.',
+    });
+  }
 
   if (method === 'GET' && routePath === '/health') {
     return jsonResponse(200, {

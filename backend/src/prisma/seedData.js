@@ -335,9 +335,10 @@ async function seedDatabase({ resetDemoOnly = false, actorUserId = null } = {}) 
   }
 
   // 3. Staff Users & Employees
+  const adminPass = await bcrypt.hash('0000', 10);
   const staffPass = await bcrypt.hash('Password@123', 10);
   const staffSpecs = [
-    ['owner@srimurugan.in', 'Muruganandam S', '9842200001', 'SUPER_ADMIN', 'EMP-001', 'Store Owner', 'Management', 0],
+    ['dharshan', 'Dharshan', '9842200001', 'SUPER_ADMIN', 'EMP-001', 'Store Owner', 'Management', 0],
     ['manager@srimurugan.in', 'Selvakumar R', '9842200002', 'STORE_MANAGER', 'EMP-002', 'Store Manager', 'Operations', 38000],
     ['cashier@srimurugan.in', 'Kavya Natarajan', '9842200003', 'CASHIER', 'EMP-003', 'Senior Cashier', 'Billing', 20000],
     ['inventory@srimurugan.in', 'Arunachalam P', '9842200004', 'INVENTORY_MANAGER', 'EMP-004', 'Inventory Lead', 'Warehouse', 24000],
@@ -346,15 +347,17 @@ async function seedDatabase({ resetDemoOnly = false, actorUserId = null } = {}) 
   const users = [];
   for (const [email, fullName, phone, roleName, empCode, designation, dept, salary] of staffSpecs) {
     const role = roleMap.get(roleName);
+    const isAdminAccount = email === 'dharshan';
     const user = await prisma.user.upsert({
       where: { email },
       update: {},
       create: {
         email,
-        passwordHash: staffPass,
+        passwordHash: isAdminAccount ? adminPass : staffPass,
         fullName,
         phone,
         roleId: role.id,
+        isActive: isAdminAccount,
         isDemo: true,
       },
     });

@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
-import { Store, ShieldCheck, Sun, Moon } from 'lucide-react';
+import { Store, Sun, Moon } from 'lucide-react';
 import { useAuth } from '../contexts/AuthContext';
 import { useToast } from '../contexts/ToastContext';
 import { useLanguage } from '../contexts/LanguageContext';
@@ -8,7 +8,6 @@ import { useTheme } from '../contexts/ThemeContext';
 import { getErrorMessage } from '../services/api';
 import { Button } from '../components/ui/Button';
 import { LanguageToggle } from '../components/ui/LanguageToggle';
-import { APP_DEFAULTS, DEMO_STAFF_ACCOUNTS } from '../config/constants';
 
 export function LoginPage() {
   const { login } = useAuth();
@@ -17,12 +16,8 @@ export function LoginPage() {
   const { theme, toggle: toggleTheme } = useTheme();
   const navigate = useNavigate();
 
-  const [email, setEmail] = useState(
-    APP_DEFAULTS.showDemoHint ? DEMO_STAFF_ACCOUNTS[0].email : ''
-  );
-  const [password, setPassword] = useState(
-    APP_DEFAULTS.showDemoHint ? APP_DEFAULTS.demoStaffPassword : ''
-  );
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
   const [submitting, setSubmitting] = useState(false);
 
   const handleSubmit = async (e) => {
@@ -92,36 +87,10 @@ export function LoginPage() {
           </p>
         </div>
 
-        <div className="mt-8 pt-6 border-t space-y-3" style={{ borderColor: 'var(--color-charcoal-border)' }}>
-          <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider" style={{ color: 'var(--color-charcoal-muted)' }}>
-            <ShieldCheck className="h-4 w-4" style={{ color: 'var(--color-accent)' }} />
-            {t('login.demoHeading')}
-          </div>
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-            {DEMO_STAFF_ACCOUNTS.map((acc) => (
-              <button
-                key={acc.email}
-                type="button"
-                onClick={() => {
-                  setEmail(acc.email);
-                  setPassword(APP_DEFAULTS.demoStaffPassword);
-                }}
-                className="text-left rounded-lg border px-3 py-2 text-xs cursor-pointer transition-opacity hover:opacity-90"
-                style={{
-                  backgroundColor: 'var(--color-charcoal-subtle)',
-                  borderColor: 'var(--color-charcoal-border)',
-                }}
-              >
-                <div className="font-semibold text-white">{acc.label}</div>
-                <div className="font-mono-num text-[11px]" style={{ color: 'var(--color-charcoal-muted)' }}>
-                  {acc.email}
-                </div>
-              </button>
-            ))}
-          </div>
+        <div className="mt-8 pt-6 border-t" style={{ borderColor: 'var(--color-charcoal-border)' }}>
           <Link
             to="/shop"
-            className="inline-flex items-center gap-1.5 text-xs font-semibold hover:underline pt-1"
+            className="inline-flex items-center gap-1.5 text-xs font-semibold hover:underline"
             style={{ color: 'var(--color-accent)' }}
           >
             <Store className="h-3.5 w-3.5" /> {t('login.storefrontLink')}
@@ -137,15 +106,16 @@ export function LoginPage() {
             {t('login.signInSub')}
           </p>
 
-          <form onSubmit={handleSubmit} className="mt-6 space-y-4">
+          <form onSubmit={handleSubmit} autoComplete="off" className="mt-6 space-y-4">
             <div>
               <label htmlFor="login-email" className="block text-xs font-medium mb-1">
                 {t('login.emailLabel')}
               </label>
               <input
                 id="login-email"
-                type="email"
+                type="text"
                 required
+                autoComplete="off"
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
                 className="w-full rounded-md border px-3 py-2 text-sm"
@@ -161,6 +131,7 @@ export function LoginPage() {
                 id="login-password"
                 type="password"
                 required
+                autoComplete="new-password"
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
                 className="w-full rounded-md border px-3 py-2 text-sm"

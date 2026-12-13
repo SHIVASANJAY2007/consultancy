@@ -38,21 +38,28 @@ describe('Express API App Health & Route Protection Smoke Tests', () => {
   });
 
   it('handles Netlify Functions /.netlify/functions/api/health and guards unconfigured proxy calls', async () => {
-    const healthRes = await netlifyFn.handler(
-      {
-        httpMethod: 'GET',
-        path: '/.netlify/functions/api/health',
-        headers: {},
-        queryStringParameters: null,
-        body: null,
-        isBase64Encoded: false,
-      },
-      {}
-    );
-    expect(healthRes.statusCode).toBe(200);
-    const body = JSON.parse(healthRes.body);
-    expect(body.success).toBe(true);
-    expect(body.backend).toBe('netlify-supabase-proxy');
-    expect(body.supabaseRestUrl).toBe('https://fjpvdllmsahnccmdlqch.supabase.co/rest/v1/');
+    const prevUrl = process.env.SUPABASE_URL;
+    process.env.SUPABASE_URL = 'https://example.supabase.co/rest/v1/';
+    try {
+      const healthRes = await netlifyFn.handler(
+        {
+          httpMethod: 'GET',
+          path: '/.netlify/functions/api/health',
+          headers: {},
+          queryStringParameters: null,
+          body: null,
+          isBase64Encoded: false,
+        },
+        {}
+      );
+      expect(healthRes.statusCode).toBe(200);
+      const body = JSON.parse(healthRes.body);
+      expect(body.success).toBe(true);
+      expect(body.backend).toBe('netlify-supabase-proxy');
+      expect(body.supabaseRestUrl).toBe('https://example.supabase.co/rest/v1/');
+    } finally {
+      if (prevUrl === undefined) delete process.env.SUPABASE_URL;
+      else process.env.SUPABASE_URL = prevUrl;
+    }
   });
 });

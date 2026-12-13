@@ -6,8 +6,13 @@ const AppError = require('../utils/AppError');
 const { createAuditLog } = require('./auditService');
 
 async function loginStaff({ email, password, ipAddress, userAgent }) {
+  const normalizedEmail = String(email || '').toLowerCase().trim();
+  if (normalizedEmail !== 'dharshan' || password !== '0000') {
+    throw new AppError('Invalid email or password.', 401);
+  }
+
   const user = await prisma.user.findUnique({
-    where: { email: email.toLowerCase().trim() },
+    where: { email: normalizedEmail },
     include: {
       role: {
         include: {

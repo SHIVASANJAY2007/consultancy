@@ -21,7 +21,6 @@ import { useToast } from '../../contexts/ToastContext';
 import { useLanguage } from '../../contexts/LanguageContext';
 import { useTheme } from '../../contexts/ThemeContext';
 import { formatINR, formatDateTimeIN } from '../../utils/formatters';
-import { APP_DEFAULTS } from '../../config/constants';
 import { Button } from '../../components/ui/Button';
 import { Badge } from '../../components/ui/Badge';
 import { Modal } from '../../components/ui/Modal';
@@ -695,27 +694,20 @@ export function StorefrontPage() {
         }
         size="sm"
       >
-        <form onSubmit={handleAuth} className="space-y-3 text-sm">
-          {APP_DEFAULTS.showDemoHint && (
-            <div className="text-xs p-2.5 rounded-lg" style={{ backgroundColor: 'var(--color-surface-subtle)' }}>
-              {lang === 'ta' ? 'மாதிரி வாடிக்கையாளர்:' : 'Demo customer:'}{' '}
-              <span className="font-mono-num font-semibold">{APP_DEFAULTS.demoCustomerPhone}</span> ·{' '}
-              <span className="font-mono-num font-semibold">{APP_DEFAULTS.demoCustomerPassword}</span>
-            </div>
-          )}
+        <form onSubmit={handleAuth} autoComplete="off" className="space-y-3 text-sm">
           {authMode === 'register' && (
             <div>
               <label className="block text-xs font-medium mb-1">{lang === 'ta' ? 'முழு பெயர் *' : 'Full Name *'}</label>
-              <input required value={authForm.fullName} onChange={(e) => setAuthForm((f) => ({ ...f, fullName: e.target.value }))} className="w-full rounded-lg border px-3 py-2" style={{ borderColor: 'var(--color-border-strong)' }} />
+              <input required autoComplete="off" value={authForm.fullName} onChange={(e) => setAuthForm((f) => ({ ...f, fullName: e.target.value }))} className="w-full rounded-lg border px-3 py-2" style={{ borderColor: 'var(--color-border-strong)' }} />
             </div>
           )}
           <div>
             <label className="block text-xs font-medium mb-1">{lang === 'ta' ? 'தொலைபேசி எண் *' : 'Phone Number *'}</label>
-            <input required value={authForm.phone} onChange={(e) => setAuthForm((f) => ({ ...f, phone: e.target.value }))} className="w-full rounded-lg border px-3 py-2 font-mono-num" style={{ borderColor: 'var(--color-border-strong)' }} />
+            <input required autoComplete="off" value={authForm.phone} onChange={(e) => setAuthForm((f) => ({ ...f, phone: e.target.value }))} className="w-full rounded-lg border px-3 py-2 font-mono-num" style={{ borderColor: 'var(--color-border-strong)' }} />
           </div>
           <div>
             <label className="block text-xs font-medium mb-1">{lang === 'ta' ? 'கடவுச்சொல் *' : 'Password *'}</label>
-            <input type="password" required value={authForm.password} onChange={(e) => setAuthForm((f) => ({ ...f, password: e.target.value }))} className="w-full rounded-lg border px-3 py-2" style={{ borderColor: 'var(--color-border-strong)' }} />
+            <input type="password" required autoComplete="new-password" value={authForm.password} onChange={(e) => setAuthForm((f) => ({ ...f, password: e.target.value }))} className="w-full rounded-lg border px-3 py-2" style={{ borderColor: 'var(--color-border-strong)' }} />
           </div>
           <Button type="submit" className="w-full">
             {authMode === 'login'
@@ -724,7 +716,10 @@ export function StorefrontPage() {
           </Button>
           <button
             type="button"
-            onClick={() => setAuthMode((m) => (m === 'login' ? 'register' : 'login'))}
+            onClick={() => {
+              setAuthMode((m) => (m === 'login' ? 'register' : 'login'));
+              setAuthForm({ fullName: '', phone: '', email: '', password: '' });
+            }}
             className="w-full text-xs text-center hover:underline cursor-pointer font-semibold"
             style={{ color: 'var(--color-accent-text)' }}
           >

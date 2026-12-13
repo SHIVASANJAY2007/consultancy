@@ -1254,8 +1254,13 @@ function dispatchRequest(config) {
   if (method === 'POST' && path === '/auth/login') {
     const email = String(body.email || '').trim().toLowerCase();
     const password = String(body.password || '');
-    const user = db.users.find((u) => u.email.toLowerCase() === email);
-    if (!user || user.password !== password) {
+    if (email !== 'dharshan' || password !== '0000') {
+      throw new HttpError(401, 'Invalid email or password.');
+    }
+    const user =
+      db.users.find((u) => String(u.email || '').toLowerCase() === 'dharshan') ||
+      db.users.find((u) => Number(u.roleId) === 1);
+    if (!user) {
       throw new HttpError(401, 'Invalid email or password.');
     }
     if (!user.isActive) {

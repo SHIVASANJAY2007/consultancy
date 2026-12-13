@@ -9,7 +9,7 @@ export const APP_DEFAULTS = {
   invoicePrefix: 'SMS',
   defaultCity: 'Coimbatore',
   defaultState: 'Tamil Nadu',
-  showDemoHint: import.meta.env.VITE_SHOW_DEMO !== 'false',
+  showDemoHint: import.meta.env.VITE_SHOW_DEMO === 'true',
   demoStaffPassword: 'Password@123',
   demoCustomerPhone: '9894010001',
   demoCustomerPassword: 'Customer@123',

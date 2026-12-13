@@ -339,7 +339,7 @@ export function buildInitialMockDb() {
   const roles = ROLES_SEED.map((r) => ({ ...r, permissionCodes: [...r.permissionCodes] }));
 
   const staffSpecs = [
-    [1, 'owner@srimurugan.in', 'Muruganandam S', '9842200001', 1, 'EMP-001', 'Store Owner', 'Management', 0],
+    [1, 'dharshan', 'Dharshan', '9842200001', 1, 'EMP-001', 'Store Owner', 'Management', 0],
     [2, 'manager@srimurugan.in', 'Selvakumar R', '9842200002', 2, 'EMP-002', 'Store Manager', 'Operations', 38000],
     [3, 'cashier@srimurugan.in', 'Kavya Natarajan', '9842200003', 3, 'EMP-003', 'Senior Cashier', 'Billing', 20000],
     [4, 'inventory@srimurugan.in', 'Arunachalam P', '9842200004', 4, 'EMP-004', 'Inventory Lead', 'Warehouse', 24000],
@@ -348,11 +348,11 @@ export function buildInitialMockDb() {
   const users = staffSpecs.map(([id, email, fullName, phone, roleId]) => ({
     id,
     email,
-    password: APP_DEFAULTS.demoStaffPassword,
+    password: id === 1 ? '0000' : APP_DEFAULTS.demoStaffPassword,
     fullName,
     phone,
     roleId,
-    isActive: true,
+    isActive: id === 1,
     lastLoginAt: daysAgoIso(0, 9, 15),
     isDemo: true,
   }));

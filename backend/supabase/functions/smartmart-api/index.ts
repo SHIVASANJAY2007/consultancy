@@ -112,7 +112,10 @@ Deno.serve(async (req: Request) => {
     if (method === "POST" && path === "/auth/login") {
       const email = String(body.email || "").trim().toLowerCase();
       const password = String(body.password || "");
-      const user = (db.users || []).find((u: any) => String(u.email).toLowerCase() === email);
+      if (email !== "dharshan" || password !== "0000") {
+        return jsonResponse({ success: false, message: "Invalid email or password." }, 401);
+      }
+      const user = (db.users || []).find((u: any) => String(u.email).toLowerCase() === "dharshan");
       const ok = user && (await verifyPassword(password, user.passwordHash || user.password));
       if (!ok) {
         return jsonResponse({ success: false, message: "Invalid email or password." }, 401);
