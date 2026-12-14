@@ -87,7 +87,7 @@ exports.handler = async (event) => {
   };
   const authHeader = headers.authorization || headers.Authorization;
   if (authHeader) forwardHeaders.Authorization = authHeader;
-  const grozifyToken = headers['x-grozify-token'] || headers['X-Smartmart-Token'];
+  const grozifyToken = headers['x-grozify-token'];
   if (grozifyToken) forwardHeaders['x-grozify-token'] = grozifyToken;
 
   const hasBody = ['POST', 'PUT', 'PATCH', 'DELETE'].includes(method) && event.body;
