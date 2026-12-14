@@ -1,7 +1,7 @@
 import "jsr:@supabase/functions-js@2";
 import { createClient } from "jsr:@supabase/supabase-js@2";
 import { hashPassword, verifyPassword, signJwt, verifyJwt } from "./authCrypto.ts";
-import { loadDbFromSupabase, syncChangesToSupabase, TABLE_ORDER } from "./supabaseDb.ts";
+import { loadDbFromSupabase, syncChangesToSupabase, UNPACKED_ARRAY_KEYS } from "./supabaseDb.ts";
 
 const corsHeaders: Record<string, string> = {
   "Access-Control-Allow-Origin": "*",
@@ -124,9 +124,12 @@ Deno.serve(async (req: Request) => {
         return jsonResponse({ success: false, message: "Staff account is deactivated." }, 403);
       }
       const nowIso = new Date().toISOString();
+      const auditId = nextId(db.auditLogs || []);
       await supabase.from("users").update({ lastLoginAt: nowIso }).eq("id", user.id);
-      await supabase.from("audit_logs").insert({
-        id: nextId(db.auditLogs || []),
+      await supabase.from("activity_logs").insert({
+        uid: `AUDIT:${auditId}`,
+        id: auditId,
+        logType: "AUDIT",
         userId: user.id,
         action: "LOGIN",
         module: "AUTH",
@@ -196,21 +199,25 @@ Deno.serve(async (req: Request) => {
         isActive: true,
         lastLoginAt: null,
         isDemo: false,
-      };
-      const newEmp = {
-        id: eid,
+        employeeId: eid,
         employeeCode: `EMP-${String(eid).padStart(3, "0")}`,
-        userId: uid,
         designation: body.designation || "Staff",
         department: body.department || "Operations",
         salary: body.salary ? Number(body.salary) : 0,
+        empStatus: "ACTIVE",
+      };
+      const newEmp = {
+        id: eid,
+        employeeCode: newUser.employeeCode,
+        userId: uid,
+        designation: newUser.designation,
+        department: newUser.department,
+        salary: newUser.salary,
         status: "ACTIVE",
         isDemo: false,
       };
       const { error: uErr } = await supabase.from("users").insert(newUser);
       if (uErr) throw uErr;
-      const { error: eErr } = await supabase.from("employees").insert(newEmp);
-      if (eErr) throw eErr;
       return jsonResponse({ success: true, data: newEmp });
     }
 
@@ -304,16 +311,6 @@ Deno.serve(async (req: Request) => {
       }
       const cid = nextId(db.customers || []);
       const pwHash = await hashPassword(String(body.password));
-      const cust = {
-        id: cid,
-        customerCode: `CUST-${String(cid + 1000).padStart(4, "0")}`,
-        fullName: String(body.fullName).trim(),
-        phone,
-        email: body.email || null,
-        passwordHash: pwHash,
-        creditLimit: 5000,
-        isDemo: false,
-      };
       const la = {
         id: nextId(db.loyaltyAccounts || []),
         customerId: cid,
@@ -323,10 +320,22 @@ Deno.serve(async (req: Request) => {
         lifetimePoints: 0,
         isDemo: false,
       };
+      const cust = {
+        id: cid,
+        customerCode: `CUST-${String(cid + 1000).padStart(4, "0")}`,
+        fullName: String(body.fullName).trim(),
+        phone,
+        email: body.email || null,
+        passwordHash: pwHash,
+        creditLimit: 5000,
+        isDemo: false,
+        addresses: [],
+        loyaltyAccount: la,
+        loyaltyTransactions: [],
+        ledger: [],
+      };
       const { error: cErr } = await supabase.from("customers").insert(cust);
       if (cErr) throw cErr;
-      const { error: lErr } = await supabase.from("loyalty_accounts").insert(la);
-      if (lErr) throw lErr;
       const token = await signJwt({ type: "customer", customerId: cid }, jwtSecret);
       return jsonResponse({
         success: true,
@@ -370,10 +379,12 @@ Deno.serve(async (req: Request) => {
         isDefault: Boolean(body.isDefault ?? true),
         isDemo: false,
       };
-      if (addr.isDefault) {
-        await supabase.from("customer_addresses").update({ isDefault: false }).eq("customerId", cid);
-      }
-      const { error: aErr } = await supabase.from("customer_addresses").insert(addr);
+      const existingAddrs = (db.addresses || []).filter((a: any) => a.customerId === cid);
+      const nextAddrs = [
+        ...(addr.isDefault ? existingAddrs.map((a: any) => ({ ...a, isDefault: false })) : existingAddrs),
+        addr,
+      ];
+      const { error: aErr } = await supabase.from("customers").update({ addresses: nextAddrs }).eq("id", cid);
       if (aErr) throw aErr;
       return jsonResponse({ success: true, data: addr }, 201);
     }
@@ -424,7 +435,9 @@ Deno.serve(async (req: Request) => {
           isDefault: true,
           isDemo: false,
         };
-        const { error: addrErr } = await supabase.from("customer_addresses").insert(savedAddress);
+        const existingAddrs = (db.addresses || []).filter((a: any) => a.customerId === cust.id);
+        const nextAddrs = [...existingAddrs.map((a: any) => ({ ...a, isDefault: false })), savedAddress];
+        const { error: addrErr } = await supabase.from("customers").update({ addresses: nextAddrs }).eq("id", cust.id);
         if (addrErr) throw addrErr;
       }
 
@@ -497,8 +510,11 @@ Deno.serve(async (req: Request) => {
       const { error: oErr } = await supabase.from("online_orders").insert(order);
       if (oErr) throw oErr;
 
-      await supabase.from("notifications").insert({
-        id: nextId(db.notifications || []),
+      const notifId = nextId(db.notifications || []);
+      await supabase.from("activity_logs").insert({
+        uid: `NOTIFICATION:${notifId}`,
+        id: notifId,
+        logType: "NOTIFICATION",
         category: "ONLINE_ORDER",
         severity: "INFO",
         title: `New Online Order: ${order.orderNumber}`,
@@ -559,9 +575,9 @@ Deno.serve(async (req: Request) => {
       const custPwMap = new Map((db.customers || []).map((c: any) => [Number(c.id), c.passwordHash]));
 
       const mergedDb: Record<string, any> = { ...db };
-      for (const spec of TABLE_ORDER) {
-        if (incoming[spec.dbKey] !== undefined) {
-          mergedDb[spec.dbKey] = incoming[spec.dbKey];
+      for (const key of ["settings", ...UNPACKED_ARRAY_KEYS]) {
+        if (incoming[key] !== undefined) {
+          mergedDb[key] = incoming[key];
         }
       }
 
