@@ -38,7 +38,7 @@ export function StorefrontPage() {
 
   const [customer, setCustomer] = useState(() => {
     try {
-      const c = localStorage.getItem('smartmart_customer_profile');
+      const c = localStorage.getItem('grozify_customer_profile');
       return c ? JSON.parse(c) : null;
     } catch {
       return null;
@@ -74,19 +74,19 @@ export function StorefrontPage() {
 
   useEffect(() => {
     loadCatalog();
-    if (localStorage.getItem('smartmart_customer_token')) {
+    if (localStorage.getItem('grozify_customer_token')) {
       shopApi
         .get('/storefront/me')
         .then((res) => {
           if (res.data?.data) {
             setCustomer(res.data.data);
-            localStorage.setItem('smartmart_customer_profile', JSON.stringify(res.data.data));
+            localStorage.setItem('grozify_customer_profile', JSON.stringify(res.data.data));
           }
         })
         .catch((err) => {
           if (err?.response?.status === 401) {
-            localStorage.removeItem('smartmart_customer_token');
-            localStorage.removeItem('smartmart_customer_profile');
+            localStorage.removeItem('grozify_customer_token');
+            localStorage.removeItem('grozify_customer_profile');
             setCustomer(null);
           }
         });
@@ -189,8 +189,8 @@ export function StorefrontPage() {
           : authForm;
       const res = await shopApi.post(endpoint, payload);
       const { token, customer: profile } = res.data.data;
-      localStorage.setItem('smartmart_customer_token', token);
-      localStorage.setItem('smartmart_customer_profile', JSON.stringify(profile));
+      localStorage.setItem('grozify_customer_token', token);
+      localStorage.setItem('grozify_customer_profile', JSON.stringify(profile));
       setCustomer(profile);
       setAuthModalOpen(false);
       toast.success(`Welcome, ${profile.fullName}`);
@@ -237,7 +237,7 @@ export function StorefrontPage() {
             ...prev,
             addresses: [createdOrder.savedAddress, ...(prev.addresses || [])],
           };
-          localStorage.setItem('smartmart_customer_profile', JSON.stringify(nextProfile));
+          localStorage.setItem('grozify_customer_profile', JSON.stringify(nextProfile));
           return nextProfile;
         });
         setAddressId(String(createdOrder.savedAddress.id));
@@ -301,8 +301,8 @@ export function StorefrontPage() {
                   variant="ghost"
                   size="sm"
                   onClick={() => {
-                    localStorage.removeItem('smartmart_customer_token');
-                    localStorage.removeItem('smartmart_customer_profile');
+                    localStorage.removeItem('grozify_customer_token');
+                    localStorage.removeItem('grozify_customer_profile');
                     setCustomer(null);
                   }}
                   aria-label="Sign out"

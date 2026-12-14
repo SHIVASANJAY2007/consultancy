@@ -1,4 +1,4 @@
-# SmartMart – Integrated Provision Store Management System (Sri Murugan Stores)
+# GROZIFY – Integrated Provision Store Management System (Sri Murugan Stores)
 
 Complete technical overview of what has been built, the toolset and technology stack used, and the end-to-end operational workflows for both the **Core Store ERP** and the **Customer Online Storefront Website**.
 
@@ -6,12 +6,12 @@ Complete technical overview of what has been built, the toolset and technology s
 
 ## 1. What Has Been Done
 
-SmartMart is implemented as a full-stack monorepo with a Node.js/Express REST API (`server/`), a normalized PostgreSQL/Prisma database (`server/src/prisma/`), and a React.js + Vite SPA (`client/`) serving both the internal staff ERP and the public customer grocery storefront (`/shop`).
+GROZIFY is implemented as a full-stack monorepo with a Node.js/Express REST API (`server/`), a normalized PostgreSQL/Prisma database (`server/src/prisma/`), and a React.js + Vite SPA (`client/`) serving both the internal staff ERP and the public customer grocery storefront (`/shop`).
 
 ### Completed Components
 
 1. **Infrastructure & Environment**
-   - PostgreSQL 16 container definition in `docker-compose.yml` with persistent volume `smartmart_pgdata`.
+   - PostgreSQL 16 container definition in `docker-compose.yml` with persistent volume `grozify_pgdata`.
    - Environment templates (`.env.example`, `server/.env.example`, `client/.env.example`), `.gitignore`, and a unified dev launcher (`scripts/dev.js`, invoked via `npm run dev`).
 
 2. **Database Schema & Demo Seed (`server/src/prisma/`)**

@@ -34,7 +34,7 @@ function jsonResponse(statusCode, payload) {
     headers: {
       'Content-Type': 'application/json',
       'Access-Control-Allow-Origin': '*',
-      'Access-Control-Allow-Headers': 'authorization, apikey, content-type, x-smartmart-token',
+      'Access-Control-Allow-Headers': 'authorization, apikey, content-type, x-grozify-token',
       'Access-Control-Allow-Methods': 'GET, POST, PUT, PATCH, DELETE, OPTIONS',
     },
     body: JSON.stringify(payload),
@@ -80,15 +80,15 @@ exports.handler = async (event) => {
     ? `?${new URLSearchParams(event.queryStringParameters).toString()}`
     : '';
 
-  const targetUrl = `${supabaseUrl}/functions/v1/smartmart-api${routePath}${query}`;
+  const targetUrl = `${supabaseUrl}/functions/v1/grozify-api${routePath}${query}`;
   const forwardHeaders = {
     'Content-Type': headers['content-type'] || headers['Content-Type'] || 'application/json',
     apikey,
   };
   const authHeader = headers.authorization || headers.Authorization;
   if (authHeader) forwardHeaders.Authorization = authHeader;
-  const smartmartToken = headers['x-smartmart-token'] || headers['X-Smartmart-Token'];
-  if (smartmartToken) forwardHeaders['x-smartmart-token'] = smartmartToken;
+  const grozifyToken = headers['x-grozify-token'] || headers['X-Smartmart-Token'];
+  if (grozifyToken) forwardHeaders['x-grozify-token'] = grozifyToken;
 
   const hasBody = ['POST', 'PUT', 'PATCH', 'DELETE'].includes(method) && event.body;
   const body = hasBody

@@ -1,4 +1,4 @@
-# SmartMart – Development Status
+# GROZIFY – Development Status
 
 Last Updated: 2026-12-02
 

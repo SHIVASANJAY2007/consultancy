@@ -5,7 +5,7 @@ import { loadDbFromSupabase, syncChangesToSupabase, UNPACKED_ARRAY_KEYS } from "
 
 const corsHeaders: Record<string, string> = {
   "Access-Control-Allow-Origin": "*",
-  "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type, x-smartmart-token",
+  "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type, x-grozify-token",
   "Access-Control-Allow-Methods": "GET, POST, PUT, PATCH, DELETE, OPTIONS",
 };
 
@@ -72,8 +72,8 @@ Deno.serve(async (req: Request) => {
 
     const url = new URL(req.url);
     let path = url.pathname
-      .replace(/^\/functions\/v1\/smartmart-api/, "")
-      .replace(/^\/smartmart-api/, "");
+      .replace(/^\/functions\/v1\/grozify-api/, "")
+      .replace(/^\/grozify-api/, "");
     if (!path || !path.startsWith("/")) path = `/${path}`;
 
     const method = req.method.toUpperCase();
@@ -94,7 +94,7 @@ Deno.serve(async (req: Request) => {
       }
     }
 
-    let rawToken = req.headers.get("x-smartmart-token") || "";
+    let rawToken = req.headers.get("x-grozify-token") || "";
     if (!rawToken) {
       const authHeader = req.headers.get("authorization") || "";
       if (authHeader.startsWith("Bearer ")) {
@@ -605,7 +605,7 @@ Deno.serve(async (req: Request) => {
 
     return jsonResponse({ success: false, message: `Route not found: ${method} ${path}` }, 404);
   } catch (err: any) {
-    console.error("smartmart-api error:", err);
+    console.error("grozify-api error:", err);
     return jsonResponse({ success: false, message: err?.message || "Internal server error" }, 500);
   }
 });

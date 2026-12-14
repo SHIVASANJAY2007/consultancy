@@ -39,7 +39,7 @@ router.get('/backup', authorize('settings.manage'), async (req, res, next) => {
   try {
     const backup = await settingsService.exportBackupJson();
     res.setHeader('Content-Type', 'application/json');
-    res.setHeader('Content-Disposition', `attachment; filename="smartmart-backup-${Date.now()}.json"`);
+    res.setHeader('Content-Disposition', `attachment; filename="grozify-backup-${Date.now()}.json"`);
     return res.status(200).send(JSON.stringify(backup, null, 2));
   } catch (err) {
     return next(err);

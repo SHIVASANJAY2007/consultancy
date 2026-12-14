@@ -1,21 +1,21 @@
 services:
   postgres:
     image: postgres:16-alpine
-    container_name: smartmart-postgres
+    container_name: grozify-postgres
     restart: unless-stopped
     environment:
-      POSTGRES_USER: ${POSTGRES_USER:-smartmart}
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-smartmart_dev}
-      POSTGRES_DB: ${POSTGRES_DB:-smartmart}
+      POSTGRES_USER: ${POSTGRES_USER:-grozify}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-grozify_dev}
+      POSTGRES_DB: ${POSTGRES_DB:-grozify}
     ports:
       - "${POSTGRES_PORT:-5432}:5432"
     volumes:
-      - smartmart_pgdata:/var/lib/postgresql/data
+      - grozify_pgdata:/var/lib/postgresql/data
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-smartmart} -d ${POSTGRES_DB:-smartmart}"]
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-grozify} -d ${POSTGRES_DB:-grozify}"]
       interval: 5s
       timeout: 5s
       retries: 10
 
 volumes:
-  smartmart_pgdata:
+  grozify_pgdata:

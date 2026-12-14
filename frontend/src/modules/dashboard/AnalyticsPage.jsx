@@ -73,7 +73,7 @@ export function AnalyticsPage({ embedded = false }) {
   const exportCurrentTab = (format) => {
     if (!report) return;
     let rows = [];
-    let title = 'SmartMart Report';
+    let title = 'GROZIFY Report';
 
     if (activeReportTab === 'productSales') {
       title = 'Product-wise Sales Report';
@@ -120,12 +120,12 @@ export function AnalyticsPage({ embedded = false }) {
       return;
     }
 
-    if (format === 'csv') exportRowsToCsv(`smartmart-${activeReportTab}`, rows);
-    if (format === 'excel') exportRowsToExcel(`smartmart-${activeReportTab}`, activeReportTab, rows);
+    if (format === 'csv') exportRowsToCsv(`grozify-${activeReportTab}`, rows);
+    if (format === 'excel') exportRowsToExcel(`grozify-${activeReportTab}`, activeReportTab, rows);
     if (format === 'pdf') {
       const cols = Object.keys(rows[0]);
       exportTableToPdf(
-        `smartmart-${activeReportTab}`,
+        `grozify-${activeReportTab}`,
         title,
         cols,
         rows.map((r) => cols.map((c) => String(r[c] ?? '')))

@@ -52,7 +52,7 @@ function ensureInstalled(dirName) {
   const pkgPath = path.join(root, dirName, 'package.json');
   const nmPath = path.join(root, dirName, 'node_modules');
   if (fs.existsSync(pkgPath) && !fs.existsSync(nmPath)) {
-    console.log(`[SmartMart] Installing ${dirName} dependencies...`);
+    console.log(`[GROZIFY] Installing ${dirName} dependencies...`);
     if (process.platform === 'win32') {
       execFileSync('cmd.exe', ['/c', 'npm.cmd', '--prefix', dirName, 'install'], {
         cwd: root,
@@ -71,7 +71,7 @@ function startService(name, dirName) {
   const child = runNpm(['--prefix', dirName, 'run', 'dev'], true);
   child.on('exit', (code) => {
     if (!shuttingDown && code && code !== 0) {
-      console.error(`[SmartMart] ${name} exited with code ${code}`);
+      console.error(`[GROZIFY] ${name} exited with code ${code}`);
     }
   });
   procs.push(child);
@@ -102,11 +102,11 @@ ensureInstalled('frontend');
 
 if (shouldStartLocalBackend) {
   ensureInstalled('backend');
-  console.log('[SmartMart] Starting Local Express Backend (http://localhost:5000) + Frontend (http://localhost:5173)...');
+  console.log('[GROZIFY] Starting Local Express Backend (http://localhost:5000) + Frontend (http://localhost:5173)...');
   startService('Backend', 'backend');
 } else {
-  console.log('[SmartMart] Live Supabase Cloud Backend is active (frontend/.env -> VITE_BACKEND_MODE=supabase).');
-  console.log('[SmartMart] Starting SmartMart ERP (http://localhost:5173) & Storefront (http://localhost:5173/shop)...');
+  console.log('[GROZIFY] Live Supabase Cloud Backend is active (frontend/.env -> VITE_BACKEND_MODE=supabase).');
+  console.log('[GROZIFY] Starting GROZIFY ERP (http://localhost:5173) & Storefront (http://localhost:5173/shop)...');
 }
 
 startService('Frontend', 'frontend');

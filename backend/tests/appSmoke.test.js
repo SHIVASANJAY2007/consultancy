@@ -8,7 +8,7 @@ describe('Express API App Health & Route Protection Smoke Tests', () => {
     const res = await request(app).get('/api/health');
     expect(res.status).toBe(200);
     expect(res.body.success).toBe(true);
-    expect(res.body.message).toMatch(/SmartMart API/i);
+    expect(res.body.message).toMatch(/GROZIFY API/i);
   });
 
   it('enforces authentication on protected ERP and customer routes', async () => {

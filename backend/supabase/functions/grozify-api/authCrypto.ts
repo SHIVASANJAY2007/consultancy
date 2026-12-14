@@ -23,7 +23,7 @@ function fromBase64Url(str: string): Uint8Array {
 
 export async function hashPassword(password: string): Promise<string> {
   const saltBytes = crypto.getRandomValues(new Uint8Array(8));
-  const salt = 'smartmart_v1_' + toHex(saltBytes.buffer).slice(0, 8);
+  const salt = 'grozify_v1_' + toHex(saltBytes.buffer).slice(0, 8);
   const digest = await crypto.subtle.digest('SHA-256', te.encode(`${salt}:${password}`));
   return `sha256$${salt}$${toHex(digest)}`;
 }
@@ -42,7 +42,7 @@ export async function verifyPassword(password: string, storedHash?: string | nul
 }
 
 async function getHmacKey(secret: string): Promise<CryptoKey> {
-  const rawHash = await crypto.subtle.digest('SHA-256', te.encode(`smartmart-jwt:${secret}`));
+  const rawHash = await crypto.subtle.digest('SHA-256', te.encode(`grozify-jwt:${secret}`));
   return crypto.subtle.importKey(
     'raw',
     rawHash,

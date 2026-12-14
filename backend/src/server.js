@@ -6,7 +6,7 @@ async function start() {
   try {
     await prisma.$connect();
     app.listen(env.port, () => {
-      console.log(`SmartMart API server listening on http://localhost:${env.port}`);
+      console.log(`GROZIFY API server listening on http://localhost:${env.port}`);
     });
   } catch (err) {
     console.error('Failed to connect to database:', err);

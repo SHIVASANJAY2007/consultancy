@@ -4,7 +4,7 @@ import { determineLoyaltyTier, classifyOverdueBucket } from '../src/services/cus
 import { computeProductStock } from '../src/services/productService';
 import { computeTrendPct } from '../src/services/analyticsService';
 
-describe('SmartMart Core Business Logic Unit Tests', () => {
+describe('GROZIFY Core Business Logic Unit Tests', () => {
   it('calculates per-product GST, item discounts, bill discount, and loyalty redemption accurately', () => {
     const result = calculateLineAndSaleTotals(
       [

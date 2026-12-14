@@ -16,7 +16,7 @@ export function BarcodeScannerModal({ open, onClose, onDetected }) {
       if (cancelled) return;
       try {
         const scanner = new Html5QrcodeScanner(
-          'smartmart-barcode-reader',
+          'grozify-barcode-reader',
           { fps: 10, qrbox: { width: 250, height: 140 } },
           false
         );
@@ -61,7 +61,7 @@ export function BarcodeScannerModal({ open, onClose, onDetected }) {
       size="md"
     >
       <div className="space-y-4">
-        <div id="smartmart-barcode-reader" className="rounded-lg overflow-hidden border" style={{ borderColor: 'var(--color-border)' }} />
+        <div id="grozify-barcode-reader" className="rounded-lg overflow-hidden border" style={{ borderColor: 'var(--color-border)' }} />
         {scanError && (
           <p className="text-xs" style={{ color: 'var(--color-warning)' }}>
             {scanError}

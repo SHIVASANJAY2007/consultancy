@@ -226,7 +226,7 @@ function pickCols(row: Record<string, unknown>, cols: string[]): Record<string, 
 }
 
 export async function loadDbFromSupabase(supabase: SupabaseClient) {
-  const { data, error } = await supabase.rpc('get_smartmart_snapshot');
+  const { data, error } = await supabase.rpc('get_grozify_snapshot');
   if (error) throw new Error(`Failed loading Supabase DB snapshot: ${error.message}`);
   const db = (data || {}) as Record<string, any>;
   db.settings = db.settings || { id: 1 };

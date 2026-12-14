@@ -286,7 +286,7 @@ async function seedDatabase({ resetDemoOnly = false, actorUserId = null } = {}) 
     update: {},
     create: {
       id: 1,
-      storeName: 'Sri Murugan Stores (SmartMart)',
+      storeName: 'Sri Murugan Stores (GROZIFY)',
       tagline: 'Fresh Groceries, Provisions & Home Essentials',
       address: '42, Bazaar Street, RS Puram, Coimbatore - 641002, Tamil Nadu',
       phone: '+91 98422 54321',
@@ -979,7 +979,7 @@ async function seedDatabase({ resetDemoOnly = false, actorUserId = null } = {}) 
       userId: actorUserId || ownerUser.id,
       action: resetDemoOnly ? 'DEMO_RESET' : 'CREATE',
       module: 'SYSTEM',
-      summary: resetDemoOnly ? 'Demo dataset reset and re-seeded' : 'Initial SmartMart demo dataset seeded (105 products, 10 suppliers, 30 customers)',
+      summary: resetDemoOnly ? 'Demo dataset reset and re-seeded' : 'Initial GROZIFY demo dataset seeded (105 products, 10 suppliers, 30 customers)',
       isDemo: true,
     },
   });

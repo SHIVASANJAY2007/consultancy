@@ -146,7 +146,7 @@ function renderMotif(motif, color, cx = 140, cy = 104) {
 
 function renderPackage(theme, sizeBadge) {
   const { shape, main, accent, light, brand, motif } = theme;
-  const brandLabel = escapeXml(brand || 'SMARTMART');
+  const brandLabel = escapeXml(brand || 'GROZIFY');
   const sizeText = escapeXml(sizeBadge || '');
 
   if (shape === 'oil_bottle' || shape === 'care_bottle' || shape === 'cleaner_bottle') {

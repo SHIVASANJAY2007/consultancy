@@ -70,7 +70,7 @@ async function callEdge(method, pathAndQuery, body, token, config) {
   };
   if (token) {
     headers.Authorization = `Bearer ${token}`;
-    headers['x-smartmart-token'] = token;
+    headers['x-grozify-token'] = token;
   }
 
   let res;
@@ -207,7 +207,7 @@ export async function supabaseApiAdapter(config) {
     lastSnapshotAt = 0;
     if (typeof window !== 'undefined') {
       try {
-        localStorage.setItem('smartmart_sync_pulse', String(Date.now()));
+        localStorage.setItem('grozify_sync_pulse', String(Date.now()));
       } catch {
         // ignore storage quota
       }
@@ -252,7 +252,7 @@ export async function supabaseApiAdapter(config) {
         lastSnapshotAt = Date.now();
         if (typeof window !== 'undefined') {
           try {
-            localStorage.setItem('smartmart_sync_pulse', String(Date.now()));
+            localStorage.setItem('grozify_sync_pulse', String(Date.now()));
           } catch {
             // ignore storage quota
           }

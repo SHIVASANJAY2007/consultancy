@@ -2,7 +2,7 @@ const prisma = require('../config/db');
 const { seedDatabase } = require('./seedData');
 
 async function main() {
-  console.log('Seeding SmartMart database...');
+  console.log('Seeding GROZIFY database...');
   const result = await seedDatabase({ resetDemoOnly: false });
   console.log('Seed result:', result);
 }

@@ -1,4 +1,4 @@
-# SmartMart REST API Reference
+# GROZIFY REST API Reference
 
 Base URL: `http://localhost:5000/api`
 

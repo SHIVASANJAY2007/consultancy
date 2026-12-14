@@ -6,7 +6,7 @@ export const SUPABASE_URL = rawUrl
   .replace(/\/$/, '');
 export const SUPABASE_PUBLISHABLE_KEY = import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY || '';
 export const SUPABASE_FUNCTION_URL = SUPABASE_URL
-  ? `${SUPABASE_URL}/functions/v1/smartmart-api`
+  ? `${SUPABASE_URL}/functions/v1/grozify-api`
   : '';
 
 export const IS_SUPABASE_ENABLED =

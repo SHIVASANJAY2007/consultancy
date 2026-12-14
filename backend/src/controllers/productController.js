@@ -86,7 +86,7 @@ async function exportCsv(req, res, next) {
   try {
     const csv = await productService.exportProductsCsv();
     res.setHeader('Content-Type', 'text/csv');
-    res.setHeader('Content-Disposition', 'attachment; filename="smartmart-products.csv"');
+    res.setHeader('Content-Disposition', 'attachment; filename="grozify-products.csv"');
     return res.status(200).send(csv);
   } catch (err) {
     return next(err);

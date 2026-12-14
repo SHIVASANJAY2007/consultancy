@@ -776,7 +776,7 @@ model AuditLog {
 
 model StoreSettings {
   id                      Int      @id @default(1)
-  storeName               String   @default("Sri Murugan Stores (SmartMart)")
+  storeName               String   @default("Sri Murugan Stores (GROZIFY)")
   tagline                 String   @default("Fresh Groceries & Daily Provisions")
   logoUrl                 String?
   address                 String   @default("42, Bazaar Street, RS Puram, Coimbatore - 641002, Tamil Nadu")

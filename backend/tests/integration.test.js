@@ -5,7 +5,7 @@ import prisma from '../src/config/db';
 
 const describeWithDb = process.env.SKIP_DB_TESTS === 'true' ? describe.skip : describe;
 
-describeWithDb('SmartMart End-to-End Cross-Module Integration', () => {
+describeWithDb('GROZIFY End-to-End Cross-Module Integration', () => {
   let ownerToken;
   let cashierToken;
   let createdCategoryId;

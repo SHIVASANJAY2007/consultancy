@@ -149,7 +149,7 @@ async function getStorefrontCatalog(query = {}) {
 
   return {
     store: {
-      storeName: settings?.storeName || 'Sri Murugan Stores (SmartMart)',
+      storeName: settings?.storeName || 'Sri Murugan Stores (GROZIFY)',
       tagline: settings?.tagline || 'Fresh Groceries & Daily Provisions',
       address: settings?.address,
       phone: settings?.phone,

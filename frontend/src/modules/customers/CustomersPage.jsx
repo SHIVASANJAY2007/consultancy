@@ -205,7 +205,7 @@ export function CustomersPage() {
           {!editing && (
             <label className="inline-flex items-center gap-2 text-xs">
               <input type="checkbox" checked={form.enrollLoyalty} onChange={(e) => setForm((f) => ({ ...f, enrollLoyalty: e.target.checked }))} />
-              Enroll in SmartMart Loyalty Membership
+              Enroll in GROZIFY Loyalty Membership
             </label>
           )}
           <div className="flex justify-end gap-2 pt-2">

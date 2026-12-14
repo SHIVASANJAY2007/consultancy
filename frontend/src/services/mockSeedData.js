@@ -1007,7 +1007,7 @@ export function buildInitialMockDb() {
       userId: 1,
       action: 'CREATE',
       module: 'SYSTEM',
-      summary: 'Initialized SmartMart standalone dataset (105 products, 10 suppliers, 30 customers)',
+      summary: 'Initialized GROZIFY standalone dataset (105 products, 10 suppliers, 30 customers)',
       createdAt: daysAgoIso(0, 8, 0),
       isDemo: true,
     },

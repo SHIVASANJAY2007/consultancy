@@ -7,7 +7,7 @@ import {
   getUnitDisplayCode,
 } from '../i18n/catalogTa';
 
-const LANG_STORAGE_KEY = 'smartmart_lang';
+const LANG_STORAGE_KEY = 'grozify_lang';
 
 const LanguageContext = createContext(null);
 

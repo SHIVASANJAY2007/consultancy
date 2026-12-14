@@ -52,7 +52,7 @@ export function SettingsPage() {
     try {
       await downloadBlobFromApi(
         '/settings/backup',
-        `smartmart-backup-${new Date().toISOString().slice(0, 10)}.json`
+        `grozify-backup-${new Date().toISOString().slice(0, 10)}.json`
       );
       toast.success('Backup downloaded');
     } catch (err) {

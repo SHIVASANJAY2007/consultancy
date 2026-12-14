@@ -8,7 +8,7 @@ function generateSaleInvoicePdf(sale, settings, res) {
   doc.pipe(res);
 
   // Header
-  doc.fontSize(18).font('Helvetica-Bold').text(settings?.storeName || 'Sri Murugan Stores (SmartMart)');
+  doc.fontSize(18).font('Helvetica-Bold').text(settings?.storeName || 'Sri Murugan Stores (GROZIFY)');
   doc.fontSize(9).font('Helvetica').fillColor('#475569');
   if (settings?.address) doc.text(settings.address);
   doc.text(`Phone: ${settings?.phone || '-'}  |  GSTIN: ${settings?.gstin || '-'}`);
@@ -111,7 +111,7 @@ function generatePurchaseOrderPdf(po, settings, res) {
   res.setHeader('Content-Disposition', `attachment; filename="PO-${po.poNumber}.pdf"`);
   doc.pipe(res);
 
-  doc.fontSize(18).font('Helvetica-Bold').text(settings?.storeName || 'Sri Murugan Stores (SmartMart)');
+  doc.fontSize(18).font('Helvetica-Bold').text(settings?.storeName || 'Sri Murugan Stores (GROZIFY)');
   doc.fontSize(9).font('Helvetica').fillColor('#475569');
   if (settings?.address) doc.text(settings.address);
   doc.text(`Phone: ${settings?.phone || '-'}  |  GSTIN: ${settings?.gstin || '-'}`);

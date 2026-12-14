@@ -1,10 +1,10 @@
-# PROJECT: SMARTMART – INTEGRATED PROVISION STORE MANAGEMENT SYSTEM
+# PROJECT: GROZIFY – INTEGRATED PROVISION STORE MANAGEMENT SYSTEM
 
 ## 1. YOUR ROLE
 
 Act as a Senior Full-Stack Developer, Software Architect, UI/UX Designer, Database Architect and QA Engineer.
 
-Develop a complete, production-quality, full-stack web application named **SmartMart – Retail Management System** for a mid-sized provision store.
+Develop a complete, production-quality, full-stack web application named **GROZIFY – Retail Management System** for a mid-sized provision store.
 
 This is not a static dashboard, UI prototype or demonstration project.
 
@@ -979,7 +979,7 @@ Provide a clear installation and execution guide.
 
 FINAL QUALITY STANDARD:
 
-Build SmartMart as a genuinely usable retail management system, not a college-project-looking dashboard.
+Build GROZIFY as a genuinely usable retail management system, not a college-project-looking dashboard.
 
 Prioritize:
 - Correct business logic.

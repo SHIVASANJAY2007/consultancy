@@ -6,16 +6,16 @@ const AuthContext = createContext(null);
 export function AuthProvider({ children }) {
   const [user, setUser] = useState(() => {
     try {
-      const cached = localStorage.getItem('smartmart_staff_user');
+      const cached = localStorage.getItem('grozify_staff_user');
       return cached ? JSON.parse(cached) : null;
     } catch {
       return null;
     }
   });
-  const [loading, setLoading] = useState(Boolean(localStorage.getItem('smartmart_staff_token')));
+  const [loading, setLoading] = useState(Boolean(localStorage.getItem('grozify_staff_token')));
 
   const refreshProfile = useCallback(async () => {
-    const token = localStorage.getItem('smartmart_staff_token');
+    const token = localStorage.getItem('grozify_staff_token');
     if (!token) {
       setLoading(false);
       return;
@@ -23,10 +23,10 @@ export function AuthProvider({ children }) {
     try {
       const res = await api.get('/auth/me');
       setUser(res.data.data);
-      localStorage.setItem('smartmart_staff_user', JSON.stringify(res.data.data));
+      localStorage.setItem('grozify_staff_user', JSON.stringify(res.data.data));
     } catch {
-      localStorage.removeItem('smartmart_staff_token');
-      localStorage.removeItem('smartmart_staff_user');
+      localStorage.removeItem('grozify_staff_token');
+      localStorage.removeItem('grozify_staff_user');
       setUser(null);
     } finally {
       setLoading(false);
@@ -40,8 +40,8 @@ export function AuthProvider({ children }) {
   const login = async (email, password) => {
     const res = await api.post('/auth/login', { email, password });
     const { token, user: profile } = res.data.data;
-    localStorage.setItem('smartmart_staff_token', token);
-    localStorage.setItem('smartmart_staff_user', JSON.stringify(profile));
+    localStorage.setItem('grozify_staff_token', token);
+    localStorage.setItem('grozify_staff_user', JSON.stringify(profile));
     setUser(profile);
     return profile;
   };
@@ -52,8 +52,8 @@ export function AuthProvider({ children }) {
     } catch {
       // ignore network errors on logout
     }
-    localStorage.removeItem('smartmart_staff_token');
-    localStorage.removeItem('smartmart_staff_user');
+    localStorage.removeItem('grozify_staff_token');
+    localStorage.removeItem('grozify_staff_user');
     setUser(null);
   };
 

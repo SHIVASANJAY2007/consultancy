@@ -4,7 +4,7 @@
  */
 
 export const APP_DEFAULTS = {
-  storeName: 'Sri Murugan Stores (SmartMart)',
+  storeName: 'Sri Murugan Stores (GROZIFY)',
   shortBrand: 'Sri Murugan Stores',
   invoicePrefix: 'SMS',
   defaultCity: 'Coimbatore',

@@ -73,7 +73,7 @@ app.use('/api', apiLimiter);
 app.get('/api/health', (req, res) => {
   res.json({
     success: true,
-    message: 'SmartMart API is running',
+    message: 'GROZIFY API is running',
     timestamp: new Date().toISOString(),
   });
 });

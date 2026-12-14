@@ -1,4 +1,4 @@
-# SmartMart – Integrated Provision Store Management System (Sri Murugan Stores)
+# GROZIFY – Integrated Provision Store Management System (Sri Murugan Stores)
 
 A bilingual (English & தமிழ்) retail ERP, Point of Sale (POS), FEFO batch inventory, credit ledger, supplier Kanban procurement, notifications inbox, analytics, and integrated customer online grocery storefront.
 
@@ -32,7 +32,7 @@ A bilingual (English & தமிழ்) retail ERP, Point of Sale (POS), FEFO ba
 ├── backend/                    # Backend Services & Database Layer
 │   ├── supabase/               # Active Cloud Backend
 │   │   └── functions/
-│   │       └── smartmart-api/  # Supabase Edge Function (auth, catalog, sync)
+│   │       └── grozify-api/  # Supabase Edge Function (auth, catalog, sync)
 │   ├── src/                    # Express + Prisma REST API (optional local server)
 │   ├── tests/                  # Vitest unit & integration tests
 │   ├── docker-compose.yml      # Local PostgreSQL 16 Docker config

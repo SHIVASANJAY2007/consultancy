@@ -4,7 +4,7 @@ import { buildInitialMockDb } from './mockSeedData.js';
 import { PRODUCT_TA } from '../i18n/catalogTa.js';
 import { APP_DEFAULTS, getCurrentYear } from '../config/constants.js';
 
-const DB_STORAGE_KEY = 'smartmart_standalone_db_v1';
+const DB_STORAGE_KEY = 'grozify_standalone_db_v1';
 
 const roundMoney = (val) => Math.round((Number(val || 0) + Number.EPSILON) * 100) / 100;
 const roundQty = (val) => Math.round((Number(val || 0) + Number.EPSILON) * 1000) / 1000;

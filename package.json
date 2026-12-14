@@ -1,8 +1,8 @@
 {
-  "name": "smartmart-erp",
+  "name": "grozify-erp",
   "version": "1.0.0",
   "private": true,
-  "description": "SmartMart – Integrated Provision Store Management System (Sri Murugan Stores)",
+  "description": "GROZIFY – Integrated Provision Store Management System (Sri Murugan Stores)",
   "scripts": {
     "dev": "node scripts/dev.js",
     "dev:frontend": "npm --prefix frontend run dev",
