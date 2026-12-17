@@ -459,6 +459,7 @@ async function seedDatabase({ resetDemoOnly = false, actorUserId = null } = {}) 
         sellingPrice: spec.sellingPrice,
         mrp: spec.mrp,
         taxRate: spec.taxRate,
+        position: i === 0 ? 'Rack number 10' : null,
         minStockLevel: spec.minStockLevel,
         trackExpiry: spec.trackExpiry,
         isDemo: true,

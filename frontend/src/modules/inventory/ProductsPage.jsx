@@ -28,6 +28,7 @@ const EMPTY_FORM = {
   mrp: '',
   taxRate: '5',
   hsnCode: '',
+  position: '',
   minStockLevel: '10',
   imageUrl: '',
   trackExpiry: true,
@@ -148,6 +149,7 @@ export function ProductsPage({ embedded = false }) {
       mrp: p.mrp,
       taxRate: p.taxRate,
       hsnCode: p.hsnCode || '',
+      position: p.position || '',
       minStockLevel: p.minStockLevel,
       imageUrl: p.imageUrl || '',
       trackExpiry: p.trackExpiry,
@@ -183,6 +185,7 @@ export function ProductsPage({ embedded = false }) {
         sellingPrice: Number(form.sellingPrice),
         mrp: Number(form.mrp),
         taxRate: Number(form.taxRate),
+        position: form.position?.trim() || null,
         minStockLevel: Number(form.minStockLevel),
         ...(form.sku?.trim() ? { sku: form.sku.trim() } : { sku: undefined }),
         ...(editing
@@ -352,6 +355,16 @@ export function ProductsPage({ embedded = false }) {
     { key: 'purchasePrice', label: t('products.costCol'), align: 'right', mono: true, render: (r) => formatINR(r.purchasePrice) },
     { key: 'sellingPrice', label: t('products.sellingCol'), align: 'right', mono: true, render: (r) => formatINR(r.sellingPrice) },
     { key: 'taxRate', label: t('products.gstCol'), align: 'right', mono: true, render: (r) => `${r.taxRate}%` },
+    {
+      key: 'position',
+      label: t('products.positionCol'),
+      render: (r) =>
+        r.position ? (
+          <Badge tone="neutral">{r.position}</Badge>
+        ) : (
+          <span className="text-xs" style={{ color: 'var(--color-ink-muted)' }}>—</span>
+        ),
+    },
     {
       key: 'nearestExpiryDate',
       label: t('products.expiryCol'),
@@ -547,7 +560,7 @@ export function ProductsPage({ embedded = false }) {
                   {productName(p)}
                 </Link>
                 <div className="font-mono-num text-[11px] mt-0.5" style={{ color: 'var(--color-ink-muted)' }}>
-                  {p.sku} · GST {p.taxRate}%
+                  {p.sku} · GST {p.taxRate}%{p.position ? ` · ${p.position}` : ''}
                 </div>
               </div>
               <div className="flex items-center justify-between pt-2.5 border-t" style={{ borderColor: 'var(--color-border)' }}>
@@ -729,6 +742,16 @@ export function ProductsPage({ embedded = false }) {
               {[0, 5, 12, 18, 28].map((r) => <option key={r} value={r}>{r}% GST</option>)}
             </select>
           </div>
+          <div className="sm:col-span-2">
+            <label className="block text-xs font-medium mb-1">{t('products.positionLabel')}</label>
+            <input
+              placeholder={t('products.positionPlaceholder')}
+              value={form.position}
+              onChange={(e) => setForm((f) => ({ ...f, position: e.target.value }))}
+              className="w-full rounded-md border px-3 py-2"
+              style={{ borderColor: 'var(--color-border-strong)' }}
+            />
+          </div>
           <div className="sm:col-span-2 flex items-center gap-6 pt-1">
             <label className="inline-flex items-center gap-2 text-xs">
               <input
@@ -847,7 +870,7 @@ export function ProductsPage({ embedded = false }) {
       <Modal open={importOpen} onClose={() => setImportOpen(false)} title="Import Products from CSV" size="md">
         <form onSubmit={handleImportCsv} className="space-y-3">
           <p className="text-xs" style={{ color: 'var(--color-ink-muted)' }}>
-            Paste CSV rows with headers: <code>name,category,brand,unit,purchasePrice,sellingPrice,mrp,taxRate,minStockLevel</code>
+            Paste CSV rows with headers: <code>name,category,brand,unit,purchasePrice,sellingPrice,mrp,taxRate,minStockLevel,position</code>
           </p>
           <textarea
             rows={7}

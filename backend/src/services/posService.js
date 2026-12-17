@@ -5,6 +5,7 @@ const { deductStockFefo, restoreStockToBatch } = require('./inventoryService');
 const { getCustomerOutstandingCredit, determineLoyaltyTier } = require('./customerService');
 const { createAuditLog } = require('./auditService');
 const { createNotification } = require('./notificationService');
+const { createOrGetSessionForSale } = require('./pickingService');
 const { roundMoney } = require('../utils/formatters');
 
 function calculateLineAndSaleTotals(lineSpecs, billDiscount = 0, loyaltyDiscount = 0) {
@@ -340,6 +341,8 @@ async function processPosCheckout(payload, cashierUser, ipAddress) {
       tx
     );
 
+    await createOrGetSessionForSale(sale.id, cashierUser.id, tx);
+
     return tx.sale.findUnique({
       where: { id: sale.id },
       include: {
@@ -348,6 +351,7 @@ async function processPosCheckout(payload, cashierUser, ipAddress) {
         items: { include: { product: { include: { unit: true } }, batch: true } },
         payments: true,
         loyaltyTransactions: true,
+        pickingSession: { select: { id: true } },
       },
     });
   });

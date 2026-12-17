@@ -38,7 +38,7 @@ function isMutatingMethod(method) {
 }
 
 api.interceptors.request.use((config) => {
-  const token = localStorage.getItem('grozify_staff_token');
+  const token = localStorage.getItem('smartmart_staff_token');
   if (token) {
     config.headers.Authorization = `Bearer ${token}`;
   }
@@ -54,9 +54,9 @@ api.interceptors.response.use(
   },
   (error) => {
     if (error.response?.status === 401 && !error.config?.url?.includes('/auth/login')) {
-      localStorage.removeItem('grozify_staff_token');
-      localStorage.removeItem('grozify_staff_user');
-      if (!window.location.pathname.startsWith('/shop') && window.location.pathname !== '/login') {
+      localStorage.removeItem('smartmart_staff_token');
+      localStorage.removeItem('smartmart_staff_user');
+      if (!window.location.pathname.startsWith('/shop') && window.location.pathname !== '/' && window.location.pathname !== '/login') {
         window.location.href = '/login';
       }
     }
@@ -71,7 +71,7 @@ export const shopApi = axios.create({
 });
 
 shopApi.interceptors.request.use((config) => {
-  const token = localStorage.getItem('grozify_customer_token');
+  const token = localStorage.getItem('smartmart_customer_token');
   if (token) {
     config.headers.Authorization = `Bearer ${token}`;
   }

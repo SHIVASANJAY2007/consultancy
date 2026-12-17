@@ -1,32 +1,36 @@
 import { createContext, useContext, useState, useEffect, useCallback } from 'react';
 import { api } from '../services/api';
 
+export const STAFF_TOKEN_KEY = 'smartmart_staff_token';
+export const STAFF_USER_KEY = 'smartmart_staff_user';
+
 const AuthContext = createContext(null);
 
 export function AuthProvider({ children }) {
   const [user, setUser] = useState(() => {
     try {
-      const cached = localStorage.getItem('grozify_staff_user');
+      const cached = localStorage.getItem(STAFF_USER_KEY);
       return cached ? JSON.parse(cached) : null;
     } catch {
       return null;
     }
   });
-  const [loading, setLoading] = useState(Boolean(localStorage.getItem('grozify_staff_token')));
+  const [loading, setLoading] = useState(Boolean(localStorage.getItem(STAFF_TOKEN_KEY)));
 
   const refreshProfile = useCallback(async () => {
-    const token = localStorage.getItem('grozify_staff_token');
+    const token = localStorage.getItem(STAFF_TOKEN_KEY);
     if (!token) {
       setLoading(false);
       return;
     }
     try {
       const res = await api.get('/auth/me');
-      setUser(res.data.data);
-      localStorage.setItem('grozify_staff_user', JSON.stringify(res.data.data));
+      const profile = res.data.data;
+      setUser(profile);
+      localStorage.setItem(STAFF_USER_KEY, JSON.stringify(profile));
     } catch {
-      localStorage.removeItem('grozify_staff_token');
-      localStorage.removeItem('grozify_staff_user');
+      localStorage.removeItem(STAFF_TOKEN_KEY);
+      localStorage.removeItem(STAFF_USER_KEY);
       setUser(null);
     } finally {
       setLoading(false);
@@ -37,25 +41,25 @@ export function AuthProvider({ children }) {
     refreshProfile();
   }, [refreshProfile]);
 
-  const login = async (email, password) => {
+  const login = useCallback(async (email, password) => {
     const res = await api.post('/auth/login', { email, password });
     const { token, user: profile } = res.data.data;
-    localStorage.setItem('grozify_staff_token', token);
-    localStorage.setItem('grozify_staff_user', JSON.stringify(profile));
+    localStorage.setItem(STAFF_TOKEN_KEY, token);
+    localStorage.setItem(STAFF_USER_KEY, JSON.stringify(profile));
     setUser(profile);
     return profile;
-  };
+  }, []);
 
-  const logout = async () => {
+  const logout = useCallback(async () => {
     try {
       await api.post('/auth/logout');
     } catch {
       // ignore network errors on logout
     }
-    localStorage.removeItem('grozify_staff_token');
-    localStorage.removeItem('grozify_staff_user');
+    localStorage.removeItem(STAFF_TOKEN_KEY);
+    localStorage.removeItem(STAFF_USER_KEY);
     setUser(null);
-  };
+  }, []);
 
   const hasPermission = useCallback(
     (perm) => {

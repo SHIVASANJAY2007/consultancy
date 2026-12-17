@@ -1,13 +1,23 @@
 import { useEffect, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { ScanBarcode, ShoppingBag, ReceiptText } from 'lucide-react';
+import {
+  ScanBarcode,
+  FileSpreadsheet,
+  ShoppingBag,
+  ReceiptText,
+  ClipboardList,
+  Mic,
+} from 'lucide-react';
 import { useAuth } from '../../contexts/AuthContext';
 import { useLanguage } from '../../contexts/LanguageContext';
 import { api } from '../../services/api';
 import { PageHeader } from '../../components/ui/PageHeader';
 import { PosPage } from './PosPage';
+import { RetailSalesEntry } from './RetailSalesEntry';
 import { OnlineOrdersPage } from './OnlineOrdersPage';
 import { SalesPage } from './SalesPage';
+import { QuotationsPage } from './QuotationsPage';
+import { PickingAssistantPage } from './PickingAssistantPage';
 
 export function BillingPage() {
   const { hasPermission } = useAuth();
@@ -17,8 +27,11 @@ export function BillingPage() {
 
   const availableTabs = [
     hasPermission('pos.access') && { id: 'offline', label: t('billing.tabs.offline'), icon: ScanBarcode },
+    hasPermission('pos.access') && { id: 'retail-sales', label: t('nav.retailSales'), icon: FileSpreadsheet },
     hasPermission('orders.view') && { id: 'online', label: t('billing.tabs.online'), icon: ShoppingBag, badge: pendingOnlineCount },
     hasPermission('sales.view') && { id: 'invoices', label: t('billing.tabs.invoices'), icon: ReceiptText },
+    hasPermission('pos.access') && { id: 'quotations', label: t('nav.quotations'), icon: ClipboardList },
+    hasPermission('pos.access') && { id: 'picking', label: t('billing.tabs.picking'), icon: Mic },
   ].filter(Boolean);
 
   const requested = searchParams.get('tab');
@@ -96,8 +109,11 @@ export function BillingPage() {
       </div>
 
       {activeTab === 'offline' && <PosPage />}
+      {activeTab === 'retail-sales' && <RetailSalesEntry onViewBills={() => switchTab('invoices')} />}
       {activeTab === 'online' && <OnlineOrdersPage embedded />}
       {activeTab === 'invoices' && <SalesPage embedded />}
+      {activeTab === 'quotations' && <QuotationsPage />}
+      {activeTab === 'picking' && <PickingAssistantPage embedded />}
     </div>
   );
 }

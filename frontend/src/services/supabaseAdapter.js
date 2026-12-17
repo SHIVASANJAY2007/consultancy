@@ -1,5 +1,6 @@
 import { SUPABASE_FUNCTION_URL, SUPABASE_PUBLISHABLE_KEY } from './supabaseClient.js';
 import {
+  buildPickingSessionResponse,
   configureExternalDb,
   dispatchRequest,
   getDbCache,
@@ -211,6 +212,23 @@ export async function supabaseApiAdapter(config) {
       } catch {
         // ignore storage quota
       }
+    }
+    return wrapSuccess(res, config);
+  }
+
+  // Fast direct Edge Function routes for SMS Voice Picking updates
+  if (method === 'PATCH' && /^\/picking\/sessions\/\d+(?:\/items\/\d+)?$/.test(path)) {
+    const res = await callEdge('PATCH', path, body, token, config);
+    const db = getDbCache();
+    if (db && res?.data?.id) {
+      db.pickingSessions = db.pickingSessions || [];
+      const idx = db.pickingSessions.findIndex((ps) => Number(ps.id) === Number(res.data.id));
+      if (idx >= 0) {
+        db.pickingSessions[idx] = res.data;
+      } else {
+        db.pickingSessions.unshift(res.data);
+      }
+      return wrapSuccess({ success: true, data: buildPickingSessionResponse(db, res.data) }, config);
     }
     return wrapSuccess(res, config);
   }

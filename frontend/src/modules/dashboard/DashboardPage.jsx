@@ -34,11 +34,13 @@ import {
   IndianRupee,
 } from 'lucide-react';
 import { api, getErrorMessage } from '../../services/api';
+import { useAuth } from '../../contexts/AuthContext';
 import { useLanguage } from '../../contexts/LanguageContext';
 import { formatINR, formatINRCompact, formatDateIN, formatDateTimeIN } from '../../utils/formatters';
 import { PageHeader } from '../../components/ui/PageHeader';
 import { Button } from '../../components/ui/Button';
 import { Badge } from '../../components/ui/Badge';
+import { MorphingInfinity } from '@/components/loading-ui/morphing-infinity';
 import { AnalyticsPage } from './AnalyticsPage';
 
 const PIE_COLORS = ['var(--color-ink)', 'var(--color-accent)', 'var(--color-tertiary)', 'var(--color-success)', 'var(--color-warning)', 'var(--color-info)'];
@@ -51,6 +53,7 @@ const ACTIVITY_TONE = {
 };
 
 export function DashboardPage() {
+  const { hasPermission } = useAuth();
   const { t, lang, productName, categoryName } = useLanguage();
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(true);
@@ -79,11 +82,7 @@ export function DashboardPage() {
     return (
       <div className="space-y-4">
         <PageHeader title="Store Operations Cockpit" subtitle="Loading live store metrics..." />
-        <div className="grid grid-cols-2 lg:grid-cols-4 gap-3.5">
-          {[...Array(8)].map((_, i) => (
-            <div key={i} className="erp-card h-28 animate-pulse" />
-          ))}
-        </div>
+        <MorphingInfinity className="size-24" containerClassName="min-h-[320px]" />
       </div>
     );
   }
@@ -199,16 +198,20 @@ export function DashboardPage() {
             <Button variant="secondary" size="sm" onClick={loadDashboard}>
               <RefreshCw className="h-3.5 w-3.5" /> {t('common.refresh')}
             </Button>
-            <Link to="/credit">
-              <Button variant="secondary" size="sm">
-                <IndianRupee className="h-3.5 w-3.5" /> {t('dashboard.collectDue')}
-              </Button>
-            </Link>
-            <Link to="/billing">
-              <Button size="sm">
-                <ScanBarcode className="h-3.5 w-3.5" /> {t('dashboard.openBilling')}
-              </Button>
-            </Link>
+            {hasPermission('credit.manage') && (
+              <Link to="/credit">
+                <Button variant="secondary" size="sm">
+                  <IndianRupee className="h-3.5 w-3.5" /> {t('dashboard.collectDue')}
+                </Button>
+              </Link>
+            )}
+            {hasPermission('pos.access') && (
+              <Link to="/billing">
+                <Button size="sm">
+                  <ScanBarcode className="h-3.5 w-3.5" /> {t('dashboard.openBilling')}
+                </Button>
+              </Link>
+            )}
           </>
         }
       />
@@ -257,11 +260,11 @@ export function DashboardPage() {
         role="tablist"
       >
         {[
-          { id: 'overview', label: t('dashboard.tabs.overview') },
-          { id: 'analytics', label: lang === 'ta' ? 'விற்பனை பகுப்பாய்வு & BI' : 'Sales Analytics & BI' },
-          { id: 'financials', label: t('dashboard.tabs.financials') },
-          { id: 'operations', label: t('dashboard.tabs.operations') },
-        ].map((tb) => {
+          { id: 'overview', label: t('dashboard.tabs.overview'), allowed: true },
+          { id: 'analytics', label: lang === 'ta' ? 'விற்பனை பகுப்பாய்வு & BI' : 'Sales Analytics & BI', allowed: hasPermission('reports.view') },
+          { id: 'financials', label: t('dashboard.tabs.financials'), allowed: hasPermission('reports.financial') },
+          { id: 'operations', label: t('dashboard.tabs.operations'), allowed: true },
+        ].filter((tb) => tb.allowed).map((tb) => {
           const active = activeTab === tb.id;
           return (
             <button

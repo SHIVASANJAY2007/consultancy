@@ -25,6 +25,7 @@ const productBaseSchema = z.object({
   mrp: z.coerce.number().positive('MRP must be > 0'),
   taxRate: z.coerce.number().min(0).max(28).default(0),
   hsnCode: z.string().max(20).optional().nullable(),
+  position: z.string().max(150).optional().nullable().transform((v) => (v && v.trim() !== '' ? v.trim() : null)),
   minStockLevel: z.coerce.number().min(0).default(10),
   imageUrl: z.string().max(500).optional().nullable(),
   trackExpiry: z.boolean().optional().default(true),

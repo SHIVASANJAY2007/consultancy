@@ -36,7 +36,7 @@ export function ProductDetailPage() {
       <PageHeader
         breadcrumbs={[{ label: 'Products', to: '/products' }, { label: product.sku }]}
         title={product.name}
-        subtitle={`${product.category?.name || ''} · ${product.brand?.name || 'House Brand'} · Barcode: ${product.barcode || 'Unassigned'}`}
+        subtitle={`${product.category?.name || ''} · ${product.brand?.name || 'House Brand'} · Barcode: ${product.barcode || 'Unassigned'} · Position: ${product.position || 'Not assigned'}`}
         actions={
           <Link to="/products">
             <Button variant="secondary" size="sm"><ArrowLeft className="h-3.5 w-3.5" /> Back to Catalog</Button>
@@ -44,10 +44,14 @@ export function ProductDetailPage() {
         }
       />
 
-      <div className="grid grid-cols-2 sm:grid-cols-5 gap-3">
+      <div className="grid grid-cols-2 sm:grid-cols-6 gap-3">
         <div className="erp-card p-3.5">
           <div className="text-xs" style={{ color: 'var(--color-ink-muted)' }}>Available Stock</div>
           <div className="font-mono-num text-xl font-bold mt-1">{product.availableStock} {product.unit?.shortCode}</div>
+        </div>
+        <div className="erp-card p-3.5">
+          <div className="text-xs" style={{ color: 'var(--color-ink-muted)' }}>Stock Position</div>
+          <div className="text-lg font-bold mt-1">{product.position || '—'}</div>
         </div>
         <div className="erp-card p-3.5">
           <div className="text-xs" style={{ color: 'var(--color-ink-muted)' }}>Purchase Cost</div>

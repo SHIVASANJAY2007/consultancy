@@ -15,6 +15,9 @@ import {
   Split,
   CheckCircle2,
   ShoppingCart,
+  Mic,
+  Volume2,
+  VolumeX,
 } from 'lucide-react';
 import { api, getErrorMessage } from '../../services/api';
 import { useToast } from '../../contexts/ToastContext';
@@ -22,10 +25,13 @@ import { useAuth } from '../../contexts/AuthContext';
 import { useLanguage } from '../../contexts/LanguageContext';
 import { formatINR, formatDateTimeIN } from '../../utils/formatters';
 import { downloadSaleInvoicePdf } from '../../utils/exportUtils';
+import { announceProductLocation, buildRackAnnouncement } from '../../utils/voiceAssistant';
 import { Button } from '../../components/ui/Button';
 import { Badge } from '../../components/ui/Badge';
 import { Modal } from '../../components/ui/Modal';
 import { BarcodeScannerModal } from '../../components/ui/BarcodeScannerModal';
+import { ThermalReceipt } from '../../components/ui/ThermalReceipt';
+import { SmsPickingPanel } from './SmsPickingPanel';
 import { getProductImageUrl } from '../../utils/productImages';
 
 const PAYMENT_OPTIONS = [
@@ -39,8 +45,14 @@ const PAYMENT_OPTIONS = [
 export function PosPage() {
   const toast = useToast();
   const { hasPermission } = useAuth();
-  const { t, productName, categoryName, unitCode } = useLanguage();
+  const { t, lang, productName, categoryName, unitCode } = useLanguage();
   const searchInputRef = useRef(null);
+
+  // Instant Rack Voice Assistant (matching DHARSHAN mechanism)
+  const [voiceEnabled, setVoiceEnabled] = useState(true);
+  const [voiceLang, setVoiceLang] = useState(() => (lang === 'ta' ? 'ta' : 'en'));
+  const [lastVoiceText, setLastVoiceText] = useState('');
+  const [lastSpokenProduct, setLastSpokenProduct] = useState(null);
 
   const [products, setProducts] = useState([]);
   const [categories, setCategories] = useState([]);
@@ -66,8 +78,11 @@ export function PosPage() {
   const [idempotencyKey, setIdempotencyKey] = useState(() => `POS-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`);
   const [submitting, setSubmitting] = useState(false);
 
-  // Completed Receipt modal
+  // Completed Receipt & SMS Picking modal
   const [completedSale, setCompletedSale] = useState(null);
+  const [receiptOpen, setReceiptOpen] = useState(false);
+  const [pickingSession, setPickingSession] = useState(null);
+  const [pickingOpen, setPickingOpen] = useState(false);
 
   const loadPosData = useCallback(async () => {
     setLoading(true);
@@ -112,6 +127,35 @@ export function PosPage() {
     });
   }, [products, search, selectedCategory, productName]);
 
+  const triggerProductVoice = useCallback(
+    (product, targetLang = voiceLang) => {
+      if (!product) return;
+      setLastSpokenProduct(product);
+      if (voiceEnabled) {
+        const spoken = announceProductLocation(product, {
+          lang: targetLang,
+          productNameFn: productName,
+        });
+        setLastVoiceText(spoken);
+      } else {
+        setLastVoiceText(
+          buildRackAnnouncement(product, {
+            lang: targetLang,
+            productNameFn: productName,
+          })
+        );
+      }
+    },
+    [voiceEnabled, voiceLang, productName]
+  );
+
+  const handleVoiceLangChange = (nextLang) => {
+    setVoiceLang(nextLang);
+    if (lastSpokenProduct) {
+      triggerProductVoice(lastSpokenProduct, nextLang);
+    }
+  };
+
   const addToCart = useCallback((product) => {
     if (product.availableStock <= 0) {
       toast.error(`${product.name} is out of stock (or only expired stock exists).`);
@@ -133,7 +177,8 @@ export function PosPage() {
       }
       return [...prev, { product, quantity: 1, discountAmount: 0 }];
     });
-  }, [toast]);
+    triggerProductVoice(product);
+  }, [toast, triggerProductVoice]);
 
   const handleBarcodeLookup = async (code) => {
     try {
@@ -268,8 +313,9 @@ export function PosPage() {
         payments,
       });
 
-      toast.success(`Invoice ${res.data.data.invoiceNumber} generated`);
-      setCompletedSale(res.data.data);
+      const createdSale = res.data.data;
+      toast.success(`Invoice ${createdSale.invoiceNumber} generated`);
+      setCompletedSale(createdSale);
       setCart([]);
       setDiscountInput('');
       setRedeemPoints(0);
@@ -277,6 +323,20 @@ export function PosPage() {
       setPaymentRef('');
       setSplitPayments({ CASH: 0, UPI: 0, CARD: 0, CREDIT: 0 });
       setIdempotencyKey(`POS-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`);
+      try {
+        if (createdSale.pickingSession) {
+          setPickingSession(createdSale.pickingSession);
+          setPickingOpen(true);
+          setReceiptOpen(false);
+        } else {
+          const pickRes = await api.post(`/picking/sessions/from-sale/${createdSale.id}`);
+          setPickingSession(pickRes.data.data);
+          setPickingOpen(true);
+          setReceiptOpen(false);
+        }
+      } catch {
+        setReceiptOpen(true);
+      }
       await loadPosData();
     } catch (err) {
       toast.error(getErrorMessage(err, 'Checkout failed'));
@@ -310,12 +370,41 @@ export function PosPage() {
 
   return (
     <div className="space-y-4">
+      {/* Live Rack & Voice Assistant Guidance Bar (DHARSHAN Mechanism) */}
+      {lastVoiceText && (
+        <div
+          className="erp-card px-3.5 py-2 flex items-center justify-between gap-2 text-xs"
+          style={{
+            backgroundColor: 'var(--color-accent-soft)',
+            borderColor: 'var(--color-accent)',
+          }}
+        >
+          <div className="flex items-center gap-2 min-w-0">
+            <Volume2 className="h-4 w-4 shrink-0" style={{ color: 'var(--color-accent-text)' }} />
+            <span className="font-medium truncate">{lastVoiceText}</span>
+          </div>
+          {lastSpokenProduct && (
+            <button
+              type="button"
+              onClick={() => {
+                const spoken = announceProductLocation(lastSpokenProduct, { lang: voiceLang, productNameFn: productName });
+                setLastVoiceText(spoken);
+              }}
+              className="px-2.5 py-0.5 rounded text-[11px] font-semibold cursor-pointer shrink-0"
+              style={{ backgroundColor: 'var(--color-active-bg)', color: 'var(--color-active-fg)' }}
+            >
+              Replay
+            </button>
+          )}
+        </div>
+      )}
+
       {/* Split Counter POS Workspace */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
         {/* Left Catalog Panel (7 cols) */}
         <div className="lg:col-span-7 space-y-3 min-w-0">
           <div className="erp-card p-3.5 space-y-3">
-            <div className="flex flex-wrap gap-2">
+            <div className="flex flex-wrap gap-2 items-center">
               <div className="relative flex-1 min-w-[200px]">
                 <Search className="h-4 w-4 absolute left-3 top-1/2 -translate-y-1/2" style={{ color: 'var(--color-ink-muted)' }} />
                 <input
@@ -329,6 +418,49 @@ export function PosPage() {
                   style={{ borderColor: 'var(--color-border-strong)', backgroundColor: 'var(--color-surface)' }}
                 />
               </div>
+
+              {/* Voice Assistant Controls (EN / தமிழ்) */}
+              <div
+                className="inline-flex items-center rounded-lg border p-0.5 gap-0.5"
+                style={{ borderColor: 'var(--color-border-strong)', backgroundColor: 'var(--color-surface-subtle)' }}
+              >
+                <button
+                  type="button"
+                  onClick={() => setVoiceEnabled((v) => !v)}
+                  className="inline-flex items-center gap-1 px-2 py-1.5 rounded text-[11px] font-semibold cursor-pointer transition-colors"
+                  style={{
+                    backgroundColor: voiceEnabled ? 'var(--color-active-bg)' : 'transparent',
+                    color: voiceEnabled ? 'var(--color-active-fg)' : 'var(--color-ink-muted)',
+                  }}
+                  title="Toggle Voice Assistant for Rack Location"
+                >
+                  {voiceEnabled ? <Volume2 className="h-3.5 w-3.5" /> : <VolumeX className="h-3.5 w-3.5" />}
+                  <span>{voiceEnabled ? 'Voice ON' : 'Voice OFF'}</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => handleVoiceLangChange('en')}
+                  className="px-2 py-1.5 rounded text-[11px] font-semibold cursor-pointer"
+                  style={{
+                    backgroundColor: voiceLang === 'en' ? 'var(--color-accent)' : 'transparent',
+                    color: voiceLang === 'en' ? 'var(--color-accent-ink)' : 'var(--color-ink-muted)',
+                  }}
+                >
+                  EN
+                </button>
+                <button
+                  type="button"
+                  onClick={() => handleVoiceLangChange('ta')}
+                  className="px-2 py-1.5 rounded text-[11px] font-semibold cursor-pointer"
+                  style={{
+                    backgroundColor: voiceLang === 'ta' ? 'var(--color-accent)' : 'transparent',
+                    color: voiceLang === 'ta' ? 'var(--color-accent-ink)' : 'var(--color-ink-muted)',
+                  }}
+                >
+                  தமிழ்
+                </button>
+              </div>
+
               <Button variant="dark" onClick={() => setScannerOpen(true)}>
                 <Camera className="h-4 w-4" /> {t('billing.scanBtn')}
               </Button>
@@ -386,6 +518,7 @@ export function PosPage() {
                 const out = p.availableStock <= 0;
                 const savings = Math.max(0, Number(p.mrp) - Number(p.sellingPrice));
                 const flashed = flashedProductId === p.id;
+                const posLabel = p.position || p.rack;
                 return (
                   <button
                     key={p.id}
@@ -413,6 +546,12 @@ export function PosPage() {
                         <span>{p.sku}</span>
                         <span>·</span>
                         <span>GST {p.taxRate}%</span>
+                        {posLabel && (
+                          <>
+                            <span>·</span>
+                            <span style={{ color: 'var(--color-accent-text)' }}>{posLabel}</span>
+                          </>
+                        )}
                       </div>
                     </div>
                     <div className="flex items-baseline justify-between pt-2 border-t" style={{ borderColor: 'var(--color-border)' }}>
@@ -543,7 +682,8 @@ export function PosPage() {
                     <button
                       type="button"
                       onClick={() => updateCartQty(product.id, 0)}
-                      className="p-1 rounded-md cursor-pointer ml-1" style={{ color: 'var(--color-danger)', backgroundColor: 'var(--color-danger-soft)', borderRadius: '4px' }}
+                      className="p-1 rounded-md cursor-pointer ml-1"
+                      style={{ color: 'var(--color-danger)', backgroundColor: 'var(--color-danger-soft)', borderRadius: '4px' }}
                       aria-label="Remove item"
                     >
                       <Trash2 className="h-3.5 w-3.5" />
@@ -771,53 +911,29 @@ export function PosPage() {
         onDetected={handleBarcodeLookup}
       />
 
-      {/* Completed Invoice Receipt Modal */}
+      {/* Completed Invoice Thermal Receipt Modal */}
       <Modal
-        open={Boolean(completedSale)}
-        onClose={() => setCompletedSale(null)}
+        open={Boolean(completedSale) && receiptOpen}
+        onClose={() => setReceiptOpen(false)}
         title={`Invoice ${completedSale?.invoiceNumber || ''}`}
         subtitle={completedSale ? `Completed on ${formatDateTimeIN(completedSale.createdAt)}` : ''}
         size="md"
       >
         {completedSale && (
           <div className="space-y-4">
-            <div id="printable-receipt" className="border rounded-xl p-4 text-xs space-y-3" style={{ borderColor: 'var(--color-border)' }}>
-              <div className="text-center border-b pb-2" style={{ borderColor: 'var(--color-border)' }}>
-                <div className="font-display font-bold text-sm">{settings?.storeName || 'Sri Murugan Stores'}</div>
-                <div style={{ color: 'var(--color-ink-muted)' }}>{settings?.address}</div>
-                <div className="font-mono-num mt-0.5">GSTIN: {settings?.gstin} · Ph: {settings?.phone}</div>
-              </div>
-              <div className="flex justify-between">
-                <span>Invoice: <strong className="font-mono-num">{completedSale.invoiceNumber}</strong></span>
-                <span>Customer: <strong>{completedSale.customer?.fullName || 'Walk-in'}</strong></span>
-              </div>
-              <table className="w-full text-left border-t border-b" style={{ borderColor: 'var(--color-border)' }}>
-                <thead>
-                  <tr className="border-b" style={{ borderColor: 'var(--color-border)' }}>
-                    <th className="py-1.5">Item</th>
-                    <th className="py-1.5 text-right">Qty</th>
-                    <th className="py-1.5 text-right">Tax</th>
-                    <th className="py-1.5 text-right">Total</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y" style={{ borderColor: 'var(--color-border)' }}>
-                  {completedSale.items.map((it) => (
-                    <tr key={it.id}>
-                      <td className="py-1.5">{it.product?.name}</td>
-                      <td className="py-1.5 text-right font-mono-num">{Number(it.quantity)}</td>
-                      <td className="py-1.5 text-right font-mono-num">{formatINR(it.taxAmount)}</td>
-                      <td className="py-1.5 text-right font-mono-num">{formatINR(it.totalAmount)}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-              <div className="space-y-1 text-right">
-                <div>Subtotal: <span className="font-mono-num">{formatINR(completedSale.subtotal)}</span></div>
-                <div>GST Total: <span className="font-mono-num">{formatINR(completedSale.taxAmount)}</span></div>
-                <div className="text-sm font-bold">Grand Total: <span className="font-mono-num">{formatINR(completedSale.totalAmount)}</span></div>
-              </div>
-            </div>
-            <div className="no-print flex justify-end gap-2">
+            <ThermalReceipt sale={completedSale} settings={settings} />
+            <div className="no-print flex flex-wrap justify-end gap-2">
+              {pickingSession && (
+                <Button
+                  variant="secondary"
+                  onClick={() => {
+                    setReceiptOpen(false);
+                    setPickingOpen(true);
+                  }}
+                >
+                  <Mic className="h-4 w-4" /> SMS Voice Picking
+                </Button>
+              )}
               <Button variant="secondary" onClick={() => window.print()}>
                 <Printer className="h-4 w-4" /> Print Receipt
               </Button>
@@ -826,6 +942,26 @@ export function PosPage() {
               </Button>
             </div>
           </div>
+        )}
+      </Modal>
+
+      {/* Automatic SMS Voice-Guided Picking Modal */}
+      <Modal
+        open={Boolean(pickingSession) && pickingOpen}
+        onClose={() => setPickingOpen(false)}
+        title={`SMS Voice-Guided Picking — ${pickingSession?.invoiceNumber || ''}`}
+        subtitle="Collect items from their registered rack locations using voice or on-screen controls"
+        size="xl"
+      >
+        {pickingSession && (
+          <SmsPickingPanel
+            session={pickingSession}
+            onSessionUpdated={(updated) => setPickingSession(updated)}
+            onOpenReceipt={() => {
+              setPickingOpen(false);
+              setReceiptOpen(true);
+            }}
+          />
         )}
       </Modal>
     </div>

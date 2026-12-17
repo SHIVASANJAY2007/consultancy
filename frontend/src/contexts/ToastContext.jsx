@@ -1,5 +1,5 @@
 import { createContext, useContext, useState, useCallback } from 'react';
-import { CheckCircle2, AlertCircle, Info, X } from 'lucide-react';
+import { CheckCircle2, AlertCircle, AlertTriangle, Info, X } from 'lucide-react';
 
 const ToastContext = createContext(null);
 
@@ -24,6 +24,7 @@ export function ToastProvider({ children }) {
   const toast = {
     success: (msg) => addToast(msg, 'success'),
     error: (msg) => addToast(msg, 'error', 5500),
+    warning: (msg) => addToast(msg, 'warning', 5000),
     info: (msg) => addToast(msg, 'info'),
   };
 
@@ -34,15 +35,18 @@ export function ToastProvider({ children }) {
         {toasts.map((t) => {
           const isErr = t.type === 'error';
           const isOk = t.type === 'success';
+          const isWarn = t.type === 'warning';
           return (
             <div
               key={t.id}
               role="status"
               className="pointer-events-auto flex items-start gap-2.5 rounded-lg border px-3.5 py-3 text-sm shadow-md"
               style={{
-                backgroundColor: 'var(--color-surface)',
+                backgroundColor: isWarn ? 'var(--color-warning-soft)' : 'var(--color-surface)',
                 borderColor: isErr
                   ? 'var(--color-danger)'
+                  : isWarn
+                  ? 'var(--color-warning)'
                   : isOk
                   ? 'var(--color-success)'
                   : 'var(--color-border-strong)',
@@ -51,6 +55,8 @@ export function ToastProvider({ children }) {
             >
               {isErr ? (
                 <AlertCircle className="h-4 w-4 shrink-0 mt-0.5" style={{ color: 'var(--color-danger)' }} />
+              ) : isWarn ? (
+                <AlertTriangle className="h-4 w-4 shrink-0 mt-0.5" style={{ color: 'var(--color-warning)' }} />
               ) : isOk ? (
                 <CheckCircle2 className="h-4 w-4 shrink-0 mt-0.5" style={{ color: 'var(--color-success)' }} />
               ) : (

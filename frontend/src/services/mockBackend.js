@@ -212,6 +212,112 @@ function ensureDbMigrations(db) {
       isDemo: true,
     });
   }
+  // Ensure BILLING_MANAGER role and demo user exist
+  if (Array.isArray(db.roles) && !db.roles.some((r) => r.name === 'BILLING_MANAGER')) {
+    const nextRoleId = nextId(db.roles);
+    db.roles.push({
+      id: nextRoleId,
+      name: 'BILLING_MANAGER',
+      displayName: 'Billing Manager',
+      description: 'Manages GST retail billing, POS counter, online order invoicing, customer accounts, returns, and sales registers.',
+      isSystem: true,
+      permissionCodes: [
+        'dashboard.view', 'reports.view',
+        'pos.access', 'pos.discount', 'sales.view', 'sales.cancel', 'sales.return',
+        'products.view', 'inventory.view',
+        'customers.view', 'customers.write', 'loyalty.manage', 'credit.manage',
+        'orders.view', 'orders.manage',
+      ],
+    });
+  }
+  const bmRole = db.roles?.find((r) => r.name === 'BILLING_MANAGER');
+  if (bmRole && Array.isArray(db.users) && !db.users.some((u) => u.email === 'billing@srimurugan.in')) {
+    const bmUserId = nextId(db.users);
+    db.users.push({
+      id: bmUserId,
+      email: 'billing@srimurugan.in',
+      password: APP_DEFAULTS.demoStaffPassword,
+      fullName: 'Karthikeyan M',
+      phone: '9842200005',
+      roleId: bmRole.id,
+      isActive: true,
+      lastLoginAt: new Date().toISOString(),
+      isDemo: true,
+    });
+    if (Array.isArray(db.employees) && !db.employees.some((e) => e.employeeCode === 'EMP-005')) {
+      db.employees.push({
+        id: nextId(db.employees),
+        employeeCode: 'EMP-005',
+        userId: bmUserId,
+        designation: 'Billing Manager',
+        department: 'Billing',
+        salary: 28000,
+        status: 'ACTIVE',
+        isDemo: true,
+      });
+    }
+  }
+  // Ensure existing products have rack & rackNo fallbacks while preserving position
+  if (Array.isArray(db.products)) {
+    const catNameById = new Map((db.categories || []).map((c) => [c.id, c.name]));
+    const catRack = {
+      'Dairy Products': 1,
+      'Oil and Ghee': 2,
+      Spices: 3,
+      'Rice and Grains': 4,
+      'Pulses & Lentils': 5,
+      Snacks: 6,
+      Beverages: 7,
+      'Personal Care': 8,
+      'Household Items': 9,
+      'Cleaning Products': 10,
+    };
+    const catSeq = new Map();
+    db.products.forEach((p) => {
+      const cname = catNameById.get(p.categoryId) || '';
+      const rNum = catRack[cname] || ((Number(p.categoryId || 1) % 10) || 1);
+      const seq = (catSeq.get(rNum) || 0) + 1;
+      catSeq.set(rNum, seq);
+      if (!p.rack) p.rack = p.position || `Rack ${rNum}`;
+      if (!p.rackNo) p.rackNo = `${rNum}${String(seq).padStart(2, '0')}`;
+    });
+  }
+  // Ensure Employee Tracking & Quotation arrays exist
+  const todayKey = new Date().toISOString().slice(0, 10);
+  const monthKey = todayKey.slice(0, 7);
+  if (!Array.isArray(db.employeeAttendance)) {
+    db.employeeAttendance = (db.employees || []).map((emp, idx) => ({
+      id: idx + 1,
+      employeeId: emp.id,
+      date: todayKey,
+      status: 'PRESENT',
+      checkIn: '08:45',
+      checkOut: '20:30',
+      hoursWorked: 11.75,
+      notes: 'Store shift',
+    }));
+  }
+  if (!Array.isArray(db.employeePayroll)) {
+    db.employeePayroll = (db.employees || []).map((emp, idx) => ({
+      id: idx + 1,
+      employeeId: emp.id,
+      month: monthKey,
+      baseSalary: Number(emp.salary || 0),
+      bonus: 0,
+      deduction: 0,
+      netPayable: Number(emp.salary || 0),
+      status: 'PENDING',
+      paidAt: null,
+      paymentMethod: 'BANK_TRANSFER',
+      notes: '',
+    }));
+  }
+  if (!Array.isArray(db.employeeWorkLogs)) {
+    db.employeeWorkLogs = [];
+  }
+  if (!Array.isArray(db.quotations)) {
+    db.quotations = [];
+  }
   return db;
 }
 
@@ -400,6 +506,7 @@ function enrichProduct(db, p) {
     });
   return {
     ...p,
+    position: p.position || null,
     category,
     brand,
     unit,
@@ -440,19 +547,145 @@ function enrichCustomer(db, cust) {
 function buildSaleResponse(db, sale) {
   const customer = sale.customerId ? enrichCustomer(db, db.customers.find((c) => c.id === sale.customerId)) : null;
   const cashierUser = sale.cashierId ? db.users.find((u) => u.id === sale.cashierId) : null;
+  const pickingSession = (db.pickingSessions || []).find((ps) => Number(ps.saleId) === Number(sale.id)) || null;
   return {
     ...sale,
     customer: customer ? { id: customer.id, fullName: customer.fullName, phone: customer.phone } : null,
     cashier: cashierUser ? { id: cashierUser.id, fullName: cashierUser.fullName } : { fullName: 'Staff' },
+    pickingSessionId: pickingSession ? pickingSession.id : null,
+    pickingSession: pickingSession ? buildPickingSessionResponse(db, pickingSession) : null,
     items: sale.items.map((it) => {
       const prod = db.products.find((p) => p.id === it.productId);
       const unit = prod ? db.units.find((u) => u.id === prod.unitId) : null;
       return {
         ...it,
-        product: prod ? { id: prod.id, name: prod.name, sku: prod.sku, unit } : { name: 'Product' },
+        product: prod
+          ? { id: prod.id, name: prod.name, nameTa: prod.nameTa || null, sku: prod.sku, position: prod.position || null, unit }
+          : { name: 'Product' },
       };
     }),
   };
+}
+
+function buildPickingSessionResponse(db, session) {
+  const sale = db.sales.find((s) => Number(s.id) === Number(session.saleId)) || null;
+  const enrichedItems = (session.items || []).map((it) => {
+    const prod = db.products.find((p) => Number(p.id) === Number(it.productId)) || null;
+    const unit = prod ? db.units.find((u) => u.id === prod.unitId) : null;
+    const livePosition = prod ? (prod.position || null) : (it.position || null);
+    return {
+      ...it,
+      productName: prod?.name || it.productName,
+      productNameTa: prod?.nameTa || PRODUCT_TA[prod?.name || it.productName] || it.productNameTa || null,
+      sku: prod?.sku || it.sku,
+      unitCode: unit?.shortCode || it.unitCode || 'pcs',
+      position: livePosition,
+    };
+  });
+  const totalCount = enrichedItems.length;
+  const collectedCount = enrichedItems.filter((it) => it.status === 'COLLECTED').length;
+  const partialCount = enrichedItems.filter((it) => it.status === 'PARTIALLY_COLLECTED').length;
+  const unavailableCount = enrichedItems.filter((it) => it.status === 'UNAVAILABLE').length;
+  const remainingCount = enrichedItems.filter((it) => ['PENDING', 'PARTIALLY_COLLECTED'].includes(it.status)).length;
+  const doneCount = collectedCount + unavailableCount;
+  const progressPct = totalCount > 0 ? Math.round((doneCount / totalCount) * 100) : 100;
+
+  return {
+    ...session,
+    items: enrichedItems,
+    transcript: Array.isArray(session.transcript) ? session.transcript : [],
+    sale: sale
+      ? {
+          id: sale.id,
+          invoiceNumber: sale.invoiceNumber,
+          channel: sale.channel,
+          totalAmount: sale.totalAmount,
+          createdAt: sale.createdAt,
+        }
+      : null,
+    summary: {
+      totalCount,
+      collectedCount,
+      partialCount,
+      unavailableCount,
+      remainingCount,
+      doneCount,
+      progressPct,
+    },
+  };
+}
+
+function ensurePickingSessionForSale(db, sale, userId) {
+  db.pickingSessions = db.pickingSessions || [];
+  const existing = db.pickingSessions.find((ps) => Number(ps.saleId) === Number(sale.id));
+  if (existing) {
+    return existing;
+  }
+
+  const byProduct = new Map();
+  (sale.items || []).forEach((it) => {
+    const pid = Number(it.productId);
+    const prod = db.products.find((p) => Number(p.id) === pid);
+    const unit = prod ? db.units.find((u) => u.id === prod.unitId) : null;
+    const prev = byProduct.get(pid);
+    if (prev) {
+      prev.requiredQty = roundQty(prev.requiredQty + Number(it.quantity || 0));
+    } else {
+      byProduct.set(pid, {
+        id: byProduct.size + 1,
+        productId: pid,
+        productName: prod?.name || it.product?.name || `Product #${pid}`,
+        productNameTa: prod?.nameTa || PRODUCT_TA[prod?.name] || null,
+        sku: prod?.sku || '',
+        unitCode: unit?.shortCode || 'pcs',
+        position: prod?.position || null,
+        requiredQty: roundQty(it.quantity || 0),
+        collectedQty: 0,
+        status: 'PENDING',
+        updatedAt: new Date().toISOString(),
+      });
+    }
+  });
+
+  const nowIso = new Date().toISOString();
+  const session = {
+    id: nextId(db.pickingSessions),
+    saleId: sale.id,
+    invoiceNumber: sale.invoiceNumber,
+    status: 'IN_PROGRESS',
+    currentIndex: 0,
+    language: 'en',
+    items: Array.from(byProduct.values()),
+    transcript: [],
+    startedById: userId || null,
+    startedAt: nowIso,
+    completedAt: null,
+    updatedAt: nowIso,
+    isDemo: false,
+  };
+  db.pickingSessions.unshift(session);
+  return session;
+}
+
+function recomputePickingSessionStatus(session) {
+  const items = session.items || [];
+  if (items.length === 0) {
+    session.status = 'COMPLETED';
+    session.completedAt = session.completedAt || new Date().toISOString();
+    return;
+  }
+  const anyPending = items.some((it) => it.status === 'PENDING' || it.status === 'PARTIALLY_COLLECTED');
+  const anyUnavailable = items.some((it) => it.status === 'UNAVAILABLE');
+  if (anyPending) {
+    session.status = 'IN_PROGRESS';
+    session.completedAt = null;
+  } else if (anyUnavailable) {
+    session.status = 'COMPLETED_WITH_ISSUES';
+    session.completedAt = session.completedAt || new Date().toISOString();
+  } else {
+    session.status = 'COMPLETED';
+    session.completedAt = session.completedAt || new Date().toISOString();
+  }
 }
 
 function buildOnlineOrderResponse(db, order) {
@@ -1254,13 +1487,23 @@ function dispatchRequest(config) {
   if (method === 'POST' && path === '/auth/login') {
     const email = String(body.email || '').trim().toLowerCase();
     const password = String(body.password || '');
-    if (email !== 'dharshan' || password !== '0000') {
-      throw new HttpError(401, 'Invalid email or password.');
-    }
+    const isOwnerAlias = email === 'owner@srimurugan.in' || email === 'owner@yourstore.in';
     const user =
-      db.users.find((u) => String(u.email || '').toLowerCase() === 'dharshan') ||
-      db.users.find((u) => Number(u.roleId) === 1);
-    if (!user) {
+      db.users.find(
+        (u) =>
+          String(u.email || '').trim().toLowerCase() === email ||
+          String(u.employeeCode || '').trim().toLowerCase() === email
+      ) ||
+      (isOwnerAlias
+        ? db.users.find((u) => String(u.email || '').toLowerCase() === 'dharshan' || Number(u.roleId) === 1)
+        : null);
+    const storedPw = String(user?.password || '');
+    const ok =
+      user &&
+      (password === storedPw ||
+        (String(user.email || '').toLowerCase() === 'dharshan' && password === '0000') ||
+        (isOwnerAlias && password === APP_DEFAULTS.demoStaffPassword));
+    if (!ok) {
       throw new HttpError(401, 'Invalid email or password.');
     }
     if (!user.isActive) {
@@ -1644,7 +1887,8 @@ function dispatchRequest(config) {
           (PRODUCT_TA[p.name] || '').toLowerCase().includes(search) ||
           (p.nameTa || '').toLowerCase().includes(search) ||
           p.sku.toLowerCase().includes(search) ||
-          (p.barcode || '').toLowerCase().includes(search)
+          (p.barcode || '').toLowerCase().includes(search) ||
+          (p.position || '').toLowerCase().includes(search)
       );
     }
 
@@ -1676,7 +1920,7 @@ function dispatchRequest(config) {
 
   if (method === 'GET' && path === '/products/export/csv') {
     requireStaff(db, config, 'products.view');
-    const header = 'id,name,sku,barcode,category,brand,unit,purchasePrice,sellingPrice,mrp,taxRate,availableStock,minStockLevel';
+    const header = 'id,name,sku,barcode,category,brand,unit,purchasePrice,sellingPrice,mrp,taxRate,position,availableStock,minStockLevel';
     const rows = db.products.map((p) => {
       const ep = enrichProduct(db, p);
       return [
@@ -1691,6 +1935,7 @@ function dispatchRequest(config) {
         ep.sellingPrice,
         ep.mrp,
         ep.taxRate,
+        `"${String(ep.position || '').replace(/"/g, '""')}"`,
         ep.availableStock,
         ep.minStockLevel,
       ].join(',');
@@ -1742,6 +1987,7 @@ function dispatchRequest(config) {
         mrp: Number(row.mrp || 75),
         taxRate: Number(row.taxRate || 5),
         hsnCode: '2106',
+        position: row.position ? String(row.position).trim() : null,
         minStockLevel: Number(row.minStockLevel || 10),
         trackExpiry: true,
         isActive: true,
@@ -1814,6 +2060,9 @@ function dispatchRequest(config) {
       mrp: Number(body.mrp || 0),
       taxRate: Number(body.taxRate || 0),
       hsnCode: body.hsnCode || '',
+      position: body.position ? String(body.position).trim() : null,
+      rack: body.rack ? String(body.rack).trim() : (body.position ? String(body.position).trim() : ''),
+      rackNo: body.rackNo ? String(body.rackNo).trim() : '',
       minStockLevel: Number(body.minStockLevel || 10),
       imageUrl: body.imageUrl || null,
       trackExpiry: Boolean(body.trackExpiry ?? true),
@@ -1896,6 +2145,9 @@ function dispatchRequest(config) {
       mrp: body.mrp !== undefined ? Number(body.mrp) : prod.mrp,
       taxRate: body.taxRate !== undefined ? Number(body.taxRate) : prod.taxRate,
       hsnCode: body.hsnCode ?? prod.hsnCode,
+      position: body.position !== undefined ? (body.position ? String(body.position).trim() : null) : prod.position,
+      rack: body.rack !== undefined ? String(body.rack).trim() : (prod.rack || ''),
+      rackNo: body.rackNo !== undefined ? String(body.rackNo).trim() : (prod.rackNo || ''),
       minStockLevel: body.minStockLevel !== undefined ? Number(body.minStockLevel) : prod.minStockLevel,
       imageUrl: body.imageUrl !== undefined ? body.imageUrl || null : prod.imageUrl,
       trackExpiry: body.trackExpiry ?? prod.trackExpiry,
@@ -2023,6 +2275,7 @@ function dispatchRequest(config) {
           sku: ep.sku,
           categoryName: ep.category?.name || 'Uncategorized',
           unitCode: ep.unit?.shortCode || 'pcs',
+          position: ep.position || null,
           availableQty: ep.availableStock,
           reservedQty: ep.reservedStock,
           expiredQty: ep.expiredStock,
@@ -3047,8 +3300,9 @@ function dispatchRequest(config) {
     }
 
     const saleId = nextId(db.sales);
-      const invNum = `${db.settings.invoicePrefix || APP_DEFAULTS.invoicePrefix}-${getCurrentYear()}-${String(db.settings.nextInvoiceNumber).padStart(5, '0')}`;
+    const invNum = `${db.settings.invoicePrefix || APP_DEFAULTS.invoicePrefix}-${getCurrentYear()}-${String(db.settings.nextInvoiceNumber).padStart(5, '0')}`;
     db.settings.nextInvoiceNumber = Number(db.settings.nextInvoiceNumber) + 1;
+    const inclusiveOfTax = Boolean(body.inclusiveOfTax);
 
     let subtotal = 0;
     let taxAmount = 0;
@@ -3057,26 +3311,37 @@ function dispatchRequest(config) {
       if (!prod) throw new HttpError(404, 'Product in cart not found.');
       const qty = roundQty(it.quantity);
       const avgCost = allocateFefoBatches(db, prod.id, qty, user.id, 'SALE', saleId, `POS bill ${invNum}`);
-      const gross = roundMoney(qty * Number(prod.sellingPrice));
+      const unitPrice = it.unitPrice !== undefined && Number(it.unitPrice) > 0 ? roundMoney(Number(it.unitPrice)) : Number(prod.sellingPrice);
+      const taxRate = it.taxRate !== undefined ? Number(it.taxRate) : Number(prod.taxRate || 0);
+      const gross = roundMoney(qty * unitPrice);
       const disc = Math.min(gross, Number(it.discountAmount || 0));
-      const net = roundMoney(gross - disc);
-      const tax = roundMoney((net * Number(prod.taxRate || 0)) / 100);
+      const discountedGross = roundMoney(gross - disc);
+      let net = discountedGross;
+      let tax = 0;
+      if (inclusiveOfTax && taxRate > 0) {
+        net = roundMoney(discountedGross / (1 + taxRate / 100));
+        tax = roundMoney(discountedGross - net);
+      } else {
+        tax = roundMoney((net * taxRate) / 100);
+      }
       subtotal = roundMoney(subtotal + net);
       taxAmount = roundMoney(taxAmount + tax);
       return {
         id: saleId * 100 + idx + 1,
         productId: prod.id,
         quantity: qty,
-        unitPrice: prod.sellingPrice,
+        unitPrice,
         costPrice: avgCost,
         discountAmount: disc,
-        taxRate: prod.taxRate,
+        taxRate,
         taxAmount: tax,
         totalAmount: roundMoney(net + tax),
       };
     });
 
     const billDisc = Math.min(subtotal, Math.max(0, Number(body.discountAmount || 0)));
+    const freightCharges = Math.max(0, roundMoney(Number(body.freightCharges || 0)));
+    const roundOff = roundMoney(Number(body.roundOff || 0));
     const redeemPts = Number(body.redeemPoints || 0);
     let loyaltyDiscount = 0;
     const la = customerId ? db.loyaltyAccounts.find((a) => a.customerId === customerId) : null;
@@ -3097,7 +3362,7 @@ function dispatchRequest(config) {
       });
     }
 
-    const totalAmount = roundMoney(Math.max(0, subtotal - billDisc + taxAmount - loyaltyDiscount));
+    const totalAmount = roundMoney(Math.max(0, subtotal - billDisc + taxAmount + freightCharges - loyaltyDiscount + roundOff));
     const paidAmount = roundMoney(Math.max(0, totalAmount - creditPortion));
 
     const sale = {
@@ -3111,11 +3376,15 @@ function dispatchRequest(config) {
       subtotal,
       discountAmount: billDisc,
       loyaltyDiscount,
+      freightCharges,
+      roundOff,
+      inclusiveOfTax,
       taxAmount,
       totalAmount,
       paidAmount,
       creditAmount: creditPortion,
-      createdAt: new Date().toISOString(),
+      notes: body.notes ? String(body.notes) : null,
+      createdAt: body.billDate ? new Date(body.billDate).toISOString() : new Date().toISOString(),
       items: saleItems,
       payments: paymentsInput.map((p, i) => ({
         id: saleId * 10 + i + 1,
@@ -3202,6 +3471,7 @@ function dispatchRequest(config) {
       }
     });
     addAudit(db, user.id, 'SALE', 'POS', `Generated invoice ${invNum} for INR ${totalAmount}`);
+    ensurePickingSessionForSale(db, sale, user.id);
     saveDb(db);
     return { success: true, data: buildSaleResponse(db, sale) };
   }
@@ -3457,6 +3727,7 @@ function dispatchRequest(config) {
       db.sales.unshift(sale);
       order.saleId = saleId;
       order.paymentStatus = 'PAID';
+      ensurePickingSessionForSale(db, sale, user.id);
       const ordCust = db.customers.find((c) => c.id === order.customerId);
       pushInboxNotification(db, {
         category: 'BILL',
@@ -3694,6 +3965,503 @@ function dispatchRequest(config) {
     };
   }
 
+  // ================= SMS PRODUCT PICKING =================
+  if (method === 'GET' && path === '/picking/sessions') {
+    requireStaff(db, config, ['pos.access', 'sales.view', 'inventory.view']);
+    db.pickingSessions = db.pickingSessions || [];
+    const statusFilter = query.get('status');
+    let list = [...db.pickingSessions]
+      .sort((a, b) => new Date(b.startedAt || 0) - new Date(a.startedAt || 0))
+      .map((ps) => buildPickingSessionResponse(db, ps));
+    if (statusFilter) list = list.filter((ps) => ps.status === statusFilter);
+    return { success: true, data: list };
+  }
+
+  const pickBySaleMatch = path.match(/^\/picking\/by-sale\/(\d+)$/);
+  if (method === 'GET' && pickBySaleMatch) {
+    requireStaff(db, config, ['pos.access', 'sales.view', 'inventory.view']);
+    db.pickingSessions = db.pickingSessions || [];
+    const saleId = Number(pickBySaleMatch[1]);
+    const session = db.pickingSessions.find((ps) => Number(ps.saleId) === saleId);
+    if (!session) throw new HttpError(404, 'Picking session not found for this invoice.');
+    return { success: true, data: buildPickingSessionResponse(db, session) };
+  }
+
+  const pickFromSaleMatch = path.match(/^\/picking\/sessions\/from-sale\/(\d+)$/);
+  if (method === 'POST' && pickFromSaleMatch) {
+    const { user } = requireStaff(db, config, ['pos.access', 'sales.view', 'inventory.view']);
+    const saleId = Number(pickFromSaleMatch[1]);
+    const sale = db.sales.find((s) => Number(s.id) === saleId);
+    if (!sale) throw new HttpError(404, 'Invoice not found.');
+    if (sale.status === 'CANCELLED') throw new HttpError(400, 'Cannot start picking for a cancelled invoice.');
+    const existed = (db.pickingSessions || []).some((ps) => Number(ps.saleId) === saleId);
+    const session = ensurePickingSessionForSale(db, sale, user.id);
+    if (!existed) {
+      addAudit(db, user.id, 'CREATE', 'PICKING', `Started SMS picking session for ${sale.invoiceNumber}`);
+      saveDb(db);
+    }
+    return { success: true, data: buildPickingSessionResponse(db, session) };
+  }
+
+  const pickItemMatch = path.match(/^\/picking\/sessions\/(\d+)\/items\/(\d+)$/);
+  if (method === 'PATCH' && pickItemMatch) {
+    const { user } = requireStaff(db, config, ['pos.access', 'sales.view', 'inventory.view']);
+    db.pickingSessions = db.pickingSessions || [];
+    const sessionId = Number(pickItemMatch[1]);
+    const productId = Number(pickItemMatch[2]);
+    const session = db.pickingSessions.find((ps) => Number(ps.id) === sessionId);
+    if (!session) throw new HttpError(404, 'Picking session not found.');
+    const item = (session.items || []).find((it) => Number(it.productId) === productId);
+    if (!item) throw new HttpError(404, 'Product not found in picking session.');
+
+    const allowedStatuses = ['PENDING', 'PARTIALLY_COLLECTED', 'COLLECTED', 'UNAVAILABLE'];
+    if (body.status && !allowedStatuses.includes(body.status)) {
+      throw new HttpError(400, 'Invalid picking item status.');
+    }
+
+    const nextStatus = body.status || item.status;
+    let nextCollectedQty = Number(item.collectedQty || 0);
+    if (nextStatus === 'COLLECTED') {
+      nextCollectedQty = Number(item.requiredQty);
+    } else if (nextStatus === 'PENDING' || nextStatus === 'UNAVAILABLE') {
+      nextCollectedQty = 0;
+    } else if (nextStatus === 'PARTIALLY_COLLECTED') {
+      const reqQty = Number(item.requiredQty);
+      const val = body.collectedQty !== undefined ? roundQty(body.collectedQty) : roundQty(Math.max(0, reqQty - 1));
+      if (val <= 0 || val >= reqQty) {
+        nextCollectedQty = val >= reqQty ? reqQty : Math.max(0, val);
+      } else {
+        nextCollectedQty = val;
+      }
+    }
+
+    item.status = nextStatus;
+    item.collectedQty = nextCollectedQty;
+    item.updatedAt = new Date().toISOString();
+
+    if (body.currentIndex !== undefined && Number.isFinite(Number(body.currentIndex))) {
+      session.currentIndex = Math.max(0, Math.min(session.items.length - 1, Number(body.currentIndex)));
+    }
+    if (body.language && ['en', 'ta', 'tanglish'].includes(body.language)) {
+      session.language = body.language;
+    }
+    if (Array.isArray(body.transcriptEntries) && body.transcriptEntries.length > 0) {
+      session.transcript = [...(session.transcript || []), ...body.transcriptEntries].slice(-80);
+    } else if (body.transcriptEntry && typeof body.transcriptEntry === 'object') {
+      session.transcript = [...(session.transcript || []), body.transcriptEntry].slice(-80);
+    }
+
+    recomputePickingSessionStatus(session);
+    session.updatedAt = new Date().toISOString();
+    addAudit(
+      db,
+      user.id,
+      'UPDATE',
+      'PICKING',
+      `Marked ${item.productName} as ${item.status} on ${session.invoiceNumber}`
+    );
+    saveDb(db);
+    return { success: true, data: buildPickingSessionResponse(db, session) };
+  }
+
+  const pickSessionMatch = path.match(/^\/picking\/sessions\/(\d+)$/);
+  if (method === 'GET' && pickSessionMatch) {
+    requireStaff(db, config, ['pos.access', 'sales.view', 'inventory.view']);
+    db.pickingSessions = db.pickingSessions || [];
+    const session = db.pickingSessions.find((ps) => Number(ps.id) === Number(pickSessionMatch[1]));
+    if (!session) throw new HttpError(404, 'Picking session not found.');
+    return { success: true, data: buildPickingSessionResponse(db, session) };
+  }
+
+  if (method === 'PATCH' && pickSessionMatch) {
+    requireStaff(db, config, ['pos.access', 'sales.view', 'inventory.view']);
+    db.pickingSessions = db.pickingSessions || [];
+    const session = db.pickingSessions.find((ps) => Number(ps.id) === Number(pickSessionMatch[1]));
+    if (!session) throw new HttpError(404, 'Picking session not found.');
+    if (body.currentIndex !== undefined && Number.isFinite(Number(body.currentIndex))) {
+      session.currentIndex = Math.max(0, Math.min((session.items || []).length - 1, Number(body.currentIndex)));
+    }
+    if (body.language && ['en', 'ta', 'tanglish'].includes(body.language)) {
+      session.language = body.language;
+    }
+    if (Array.isArray(body.transcript)) {
+      session.transcript = body.transcript.slice(-80);
+    } else if (Array.isArray(body.transcriptEntries) && body.transcriptEntries.length > 0) {
+      session.transcript = [...(session.transcript || []), ...body.transcriptEntries].slice(-80);
+    } else if (body.transcriptEntry && typeof body.transcriptEntry === 'object') {
+      session.transcript = [...(session.transcript || []), body.transcriptEntry].slice(-80);
+    }
+    session.updatedAt = new Date().toISOString();
+    saveDb(db);
+    return { success: true, data: buildPickingSessionResponse(db, session) };
+  }
+
+  // ================= QUOTATIONS (BULK / WHOLESALE) =================
+  const buildQuotationResponse = (q) => {
+    const cust = q.customerId ? db.customers.find((c) => c.id === q.customerId) : null;
+    const creator = q.createdById ? db.users.find((u) => u.id === q.createdById) : null;
+    const sale = q.saleId ? db.sales.find((s) => s.id === q.saleId) : null;
+    return {
+      ...q,
+      customer: cust ? { id: cust.id, fullName: cust.fullName, phone: cust.phone } : null,
+      createdBy: creator ? { id: creator.id, fullName: creator.fullName } : null,
+      sale: sale ? { id: sale.id, invoiceNumber: sale.invoiceNumber } : null,
+      items: (q.items || []).map((it) => {
+        const prod = db.products.find((p) => p.id === it.productId);
+        const unit = prod ? db.units.find((u) => u.id === prod.unitId) : null;
+        return {
+          ...it,
+          product: prod
+            ? { id: prod.id, name: prod.name, nameTa: prod.nameTa || null, sku: prod.sku, mrp: prod.mrp, hsnCode: prod.hsnCode || '', unit }
+            : { name: 'Product' },
+        };
+      }),
+    };
+  };
+
+  if (method === 'GET' && path === '/quotations') {
+    requireStaff(db, config, 'pos.access');
+    const search = (query.get('search') || '').trim().toLowerCase();
+    const status = query.get('status');
+    let list = [...(db.quotations || [])]
+      .sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt))
+      .map(buildQuotationResponse);
+    if (status) list = list.filter((q) => q.status === status);
+    if (search) {
+      list = list.filter(
+        (q) =>
+          q.quotationNumber.toLowerCase().includes(search) ||
+          (q.customer?.fullName || 'walk-in').toLowerCase().includes(search)
+      );
+    }
+    return { success: true, data: list };
+  }
+
+  if (method === 'POST' && path === '/quotations') {
+    const { user } = requireStaff(db, config, 'pos.access');
+    const itemsIn = Array.isArray(body.items) ? body.items : [];
+    if (!itemsIn.length) throw new HttpError(400, 'Add at least one item to the quotation.');
+
+    db.quotations = db.quotations || [];
+    const qId = nextId(db.quotations);
+    const quotationNumber = `QT-${getCurrentYear()}-${String(qId).padStart(4, '0')}`;
+    let subtotal = 0;
+    let taxAmount = 0;
+    const items = itemsIn.map((it, idx) => {
+      const prod = db.products.find((p) => p.id === Number(it.productId));
+      if (!prod) throw new HttpError(404, 'Product not found.');
+      const qty = roundQty(it.quantity);
+      if (!(qty > 0)) throw new HttpError(400, `Invalid quantity for ${prod.name}`);
+      const unitPrice = it.unitPrice !== undefined && Number(it.unitPrice) > 0 ? roundMoney(Number(it.unitPrice)) : Number(prod.sellingPrice);
+      const discPct = Math.min(100, Math.max(0, Number(it.discountPct || 0)));
+      const taxRate = it.taxRate !== undefined ? Number(it.taxRate) : Number(prod.taxRate || 0);
+      const gross = roundMoney(qty * unitPrice);
+      const afterDisc = roundMoney(gross * (1 - discPct / 100));
+      const tax = roundMoney((afterDisc * taxRate) / 100);
+      subtotal = roundMoney(subtotal + afterDisc);
+      taxAmount = roundMoney(taxAmount + tax);
+      return {
+        id: qId * 100 + idx + 1,
+        productId: prod.id,
+        quantity: qty,
+        unitPrice,
+        discountPct: discPct,
+        taxRate,
+        taxAmount: tax,
+        totalAmount: roundMoney(afterDisc + tax),
+      };
+    });
+
+    const discountAmount = Math.min(subtotal, Math.max(0, roundMoney(Number(body.discountAmount || 0))));
+    const freightCharges = Math.max(0, roundMoney(Number(body.freightCharges || 0)));
+    const totalAmount = roundMoney(Math.max(0, subtotal - discountAmount + taxAmount + freightCharges));
+
+    const quotation = {
+      id: qId,
+      quotationNumber,
+      customerId: body.customerId ? Number(body.customerId) : null,
+      createdById: user.id,
+      status: body.status || 'SENT',
+      validUntil: body.validUntil || new Date(Date.now() + 15 * 86400000).toISOString().slice(0, 10),
+      subtotal,
+      discountAmount,
+      freightCharges,
+      taxAmount,
+      totalAmount,
+      notes: body.notes ? String(body.notes).trim() : null,
+      saleId: null,
+      createdAt: new Date().toISOString(),
+      items,
+      isDemo: false,
+    };
+    db.quotations.unshift(quotation);
+    addAudit(db, user.id, 'CREATE', 'QUOTATIONS', `Created bulk quotation ${quotationNumber} (INR ${totalAmount})`);
+    saveDb(db);
+    return { success: true, data: buildQuotationResponse(quotation) };
+  }
+
+  const quoteStatusMatch = path.match(/^\/quotations\/(\d+)\/status$/);
+  if (method === 'PATCH' && quoteStatusMatch) {
+    const { user } = requireStaff(db, config, 'pos.access');
+    const q = (db.quotations || []).find((x) => x.id === Number(quoteStatusMatch[1]));
+    if (!q) throw new HttpError(404, 'Quotation not found.');
+    if (q.status === 'CONVERTED') throw new HttpError(400, 'Converted quotation cannot be modified.');
+    q.status = body.status || q.status;
+    addAudit(db, user.id, 'UPDATE', 'QUOTATIONS', `Quotation ${q.quotationNumber} -> ${q.status}`);
+    saveDb(db);
+    return { success: true, data: buildQuotationResponse(q) };
+  }
+
+  const quoteConvertMatch = path.match(/^\/quotations\/(\d+)\/convert$/);
+  if (method === 'POST' && quoteConvertMatch) {
+    const { user } = requireStaff(db, config, 'pos.access');
+    const q = (db.quotations || []).find((x) => x.id === Number(quoteConvertMatch[1]));
+    if (!q) throw new HttpError(404, 'Quotation not found.');
+    if (q.status === 'CONVERTED' && q.saleId) {
+      const existingSale = db.sales.find((s) => s.id === q.saleId);
+      if (existingSale) return { success: true, data: { quotation: buildQuotationResponse(q), sale: buildSaleResponse(db, existingSale) } };
+    }
+
+    for (const it of q.items) {
+      const prod = db.products.find((p) => p.id === it.productId);
+      if (!prod) throw new HttpError(404, 'Product unavailable.');
+      const avail = computeProductStocks(db, prod.id).availableStock;
+      if (avail + 1e-6 < Number(it.quantity)) {
+        throw new HttpError(400, `Insufficient stock for ${prod.name}. Required: ${it.quantity}, Available: ${avail}.`);
+      }
+    }
+
+    const saleId = nextId(db.sales);
+    const invNum = `${db.settings.invoicePrefix || APP_DEFAULTS.invoicePrefix}-${getCurrentYear()}-${String(db.settings.nextInvoiceNumber).padStart(5, '0')}`;
+    db.settings.nextInvoiceNumber = Number(db.settings.nextInvoiceNumber) + 1;
+
+    const saleItems = q.items.map((it, idx) => {
+      const avgCost = allocateFefoBatches(db, it.productId, Number(it.quantity), user.id, 'SALE', saleId, `Bulk Quote ${q.quotationNumber}`);
+      syncProductInventoryAlerts(db, it.productId);
+      const gross = roundMoney(Number(it.quantity) * Number(it.unitPrice));
+      const discAmt = roundMoney((gross * Number(it.discountPct || 0)) / 100);
+      return {
+        id: saleId * 100 + idx + 1,
+        productId: it.productId,
+        quantity: Number(it.quantity),
+        unitPrice: Number(it.unitPrice),
+        costPrice: avgCost,
+        discountAmount: discAmt,
+        taxRate: Number(it.taxRate || 0),
+        taxAmount: Number(it.taxAmount || 0),
+        totalAmount: Number(it.totalAmount || 0),
+      };
+    });
+
+    const payMethod = body.paymentMethod || 'CASH';
+    const isCredit = payMethod === 'CREDIT';
+    const sale = {
+      id: saleId,
+      invoiceNumber: invNum,
+      customerId: q.customerId || null,
+      cashierId: user.id,
+      channel: 'POS',
+      status: 'COMPLETED',
+      subtotal: q.subtotal,
+      discountAmount: q.discountAmount || 0,
+      loyaltyDiscount: 0,
+      freightCharges: q.freightCharges || 0,
+      roundOff: 0,
+      taxAmount: q.taxAmount,
+      totalAmount: q.totalAmount,
+      paidAmount: isCredit ? 0 : q.totalAmount,
+      creditAmount: isCredit ? q.totalAmount : 0,
+      notes: `Converted from Bulk Quotation ${q.quotationNumber}${q.notes ? ` | ${q.notes}` : ''}`,
+      createdAt: new Date().toISOString(),
+      items: saleItems,
+      payments: [
+        {
+          id: saleId * 10 + 1,
+          method: payMethod,
+          amount: q.totalAmount,
+          status: isCredit ? 'PENDING' : 'PAID',
+          paidAt: new Date().toISOString(),
+        },
+      ],
+      isDemo: false,
+    };
+    db.sales.unshift(sale);
+    q.status = 'CONVERTED';
+    q.saleId = saleId;
+
+    pushInboxNotification(db, {
+      category: 'BILL',
+      severity: 'INFO',
+      title: `Bulk Quote Billed: ${invNum}`,
+      message: `Quotation ${q.quotationNumber} converted to invoice ${invNum} (Rs. ${Number(q.totalAmount).toFixed(2)}).`,
+      entityType: 'SALE',
+      entityId: saleId,
+      metadata: { invoiceNumber: invNum, quotationNumber: q.quotationNumber, totalAmount: q.totalAmount },
+    });
+    ensurePickingSessionForSale(db, sale, user.id);
+    addAudit(db, user.id, 'CONVERT', 'QUOTATIONS', `Converted ${q.quotationNumber} -> ${invNum}`);
+    saveDb(db);
+    return { success: true, data: { quotation: buildQuotationResponse(q), sale: buildSaleResponse(db, sale) } };
+  }
+
+  const quotePdfMatch = path.match(/^\/quotations\/(\d+)\/pdf$/);
+  if (method === 'GET' && quotePdfMatch) {
+    requireStaff(db, config, 'pos.access');
+    const q = (db.quotations || []).find((x) => x.id === Number(quotePdfMatch[1]));
+    if (!q) throw new HttpError(404, 'Quotation not found.');
+    const fullQ = buildQuotationResponse(q);
+    const custAddrObj = fullQ.customer?.id
+      ? db.addresses.find((a) => a.customerId === fullQ.customer.id)
+      : null;
+    const custAddr = custAddrObj
+      ? `${custAddrObj.line1 || ''}, ${custAddrObj.city || ''}, ${custAddrObj.state || ''} ${custAddrObj.pincode || ''}`.trim()
+      : `${db.settings.address || '116/106, UDUMALAI ROAD, DHARAPURAM'}`;
+
+    const doc = new JsPdfCtor({ unit: 'mm', format: 'a4' });
+    const pageW = 210;
+    const margin = 12;
+    const boxW = pageW - margin * 2;
+    const cx = pageW / 2;
+
+    doc.setDrawColor(160, 160, 160);
+    doc.setLineWidth(0.35);
+    doc.rect(margin, 12, boxW, 28);
+    doc.setFontSize(17);
+    doc.setFont(undefined, 'bold');
+    doc.setTextColor(20, 33, 61);
+    doc.text(String(db.settings.storeName || 'Sri Murugan Stores'), cx, 21, { align: 'center' });
+    doc.setFont(undefined, 'normal');
+    doc.setFontSize(8.5);
+    doc.setTextColor(50, 50, 50);
+    doc.text(String(db.settings.address || '116/106, UDUMALAI ROAD, DHARAPURAM'), cx, 27, { align: 'center' });
+    doc.text(
+      `Phone: ${db.settings.phone || '+91 98422 54321'}        GSTIN: ${db.settings.gstin || '33AABCS1429B1Z5'}        Email: ${db.settings.email || 'contact@srimuruganstores.in'}`,
+      cx,
+      34,
+      { align: 'center' }
+    );
+
+    const metaY = 40;
+    const metaH = 34;
+    doc.rect(margin, metaY, boxW / 2, metaH);
+    doc.rect(margin + boxW / 2, metaY, boxW / 2, metaH);
+
+    doc.setFontSize(8.5);
+    doc.setFont(undefined, 'bold');
+    doc.setTextColor(60, 60, 60);
+    doc.text('QUOTATION TO', margin + 3, metaY + 6);
+    doc.setFontSize(10);
+    doc.setTextColor(20, 33, 61);
+    doc.text(String(fullQ.customer?.fullName || 'Walk-in / Bulk Buyer'), margin + 3, metaY + 12);
+    doc.setFont(undefined, 'normal');
+    doc.setFontSize(8);
+    doc.setTextColor(60, 60, 60);
+    const addrWrapped = doc.splitTextToSize(custAddr, boxW / 2 - 8);
+    doc.text(addrWrapped.slice(0, 2), margin + 3, metaY + 17);
+    doc.text(`Phone: ${fullQ.customer?.phone || '-'}`, margin + 3, metaY + 26);
+    doc.text(`Place of Supply: ${APP_DEFAULTS.defaultState}`, margin + 3, metaY + 31);
+
+    const rightMid = margin + boxW * 0.62;
+    const rightEnd = margin + boxW - 14;
+    doc.setFont(undefined, 'bold');
+    doc.setFontSize(8.5);
+    doc.text('Quotation No', rightMid, metaY + 13, { align: 'center' });
+    doc.text('Quotation Date', rightEnd, metaY + 13, { align: 'center' });
+    doc.setFont(undefined, 'normal');
+    doc.text(String(fullQ.quotationNumber), rightMid, metaY + 19, { align: 'center' });
+    doc.text(new Date(fullQ.createdAt).toLocaleDateString('en-IN', { day: '2-digit', month: 'long', year: 'numeric' }), rightEnd, metaY + 19, { align: 'center' });
+    doc.setFont(undefined, 'bold');
+    doc.text(`Valid Until: ${fullQ.validUntil || '-'}`, margin + boxW * 0.75, metaY + 28, { align: 'center' });
+
+    const totalQty = fullQ.items.reduce((s, it) => s + Number(it.quantity || 0), 0);
+    const tableBody = fullQ.items.map((it, idx) => {
+      const unitCode = it.product?.unit?.shortCode ? ` ${it.product.unit.shortCode.toUpperCase()}` : '';
+      const perUnitTax = Number(it.quantity) > 0 ? Number(it.taxAmount || 0) / Number(it.quantity) : 0;
+      return [
+        String(idx + 1),
+        it.product?.name || 'Item',
+        `${Number(it.quantity)}${unitCode}`,
+        `Rs. ${Number(it.unitPrice).toFixed(2)}`,
+        `Rs. ${perUnitTax.toFixed(2)} (${Number(it.taxRate || 0)}%)`,
+        `Rs. ${Number(it.totalAmount).toFixed(2)}`,
+      ];
+    });
+
+    while (tableBody.length < 10) {
+      tableBody.push(['', '', '', '', '', '']);
+    }
+    if (Number(fullQ.discountAmount || 0) > 0) {
+      tableBody.push(['', '', '', 'Discount', '', `Rs. ${Number(fullQ.discountAmount).toFixed(2)}`]);
+    }
+    if (Number(fullQ.freightCharges || 0) > 0) {
+      tableBody.push(['', '', '', 'Freight Charges', '', `Rs. ${Number(fullQ.freightCharges).toFixed(2)}`]);
+    }
+
+    autoTable(doc, {
+      startY: metaY + metaH,
+      margin: { left: margin, right: margin },
+      theme: 'grid',
+      head: [['Sr. No.', 'Items', 'Quantity', 'Price / Unit', 'Tax / Unit', 'Amount']],
+      body: [
+        ...tableBody,
+        [
+          '',
+          { content: 'Total', styles: { halign: 'right', fontStyle: 'bold', fillColor: [255, 176, 32], textColor: [20, 33, 61] } },
+          { content: String(totalQty), styles: { fontStyle: 'bold', fillColor: [255, 176, 32], textColor: [20, 33, 61] } },
+          { content: '', styles: { fillColor: [255, 176, 32] } },
+          { content: `Rs. ${Number(fullQ.taxAmount || 0).toFixed(2)}`, styles: { fontStyle: 'bold', fillColor: [255, 176, 32], textColor: [20, 33, 61] } },
+          { content: `Rs. ${Number(fullQ.totalAmount || 0).toFixed(2)}`, styles: { halign: 'right', fontStyle: 'bold', fillColor: [255, 176, 32], textColor: [20, 33, 61] } },
+        ],
+      ],
+      styles: { fontSize: 8.5, cellPadding: 2.2, lineColor: [180, 180, 180], lineWidth: 0.25 },
+      headStyles: { fillColor: [20, 33, 61], textColor: [255, 255, 255], fontStyle: 'bold' },
+      columnStyles: {
+        0: { cellWidth: 14, halign: 'center' },
+        1: { cellWidth: 66 },
+        2: { cellWidth: 24 },
+        3: { cellWidth: 28 },
+        4: { cellWidth: 28 },
+        5: { cellWidth: 26, halign: 'right' },
+      },
+    });
+
+    const footY = Math.min(248, (doc.lastAutoTable?.finalY || 190) + 6);
+    const footH = 34;
+    const colW = boxW / 3;
+    doc.rect(margin, footY, colW, footH);
+    doc.rect(margin + colW, footY, colW, footH);
+    doc.rect(margin + colW * 2, footY, colW, footH);
+
+    doc.setFontSize(8.5);
+    doc.setFont(undefined, 'bold');
+    doc.setTextColor(20, 33, 61);
+    doc.text('Notes', margin + 3, footY + 6);
+    doc.setFont(undefined, 'normal');
+    doc.setFontSize(7.5);
+    doc.setTextColor(60, 60, 60);
+    doc.text(doc.splitTextToSize(fullQ.notes || `Bulk quotation valid until ${fullQ.validUntil}.`, colW - 6).slice(0, 4), margin + 3, footY + 11);
+
+    doc.setFont(undefined, 'bold');
+    doc.setFontSize(8.5);
+    doc.setTextColor(20, 33, 61);
+    doc.text('Terms & Conditions', margin + colW + 3, footY + 6);
+    doc.setFont(undefined, 'normal');
+    doc.setFontSize(7.5);
+    doc.setTextColor(60, 60, 60);
+    doc.text('1. Customer will pay the applicable GST', margin + colW + 3, footY + 11);
+    doc.text('2. Delivery / freight charges extra as quoted', margin + colW + 3, footY + 16);
+    doc.text(`3. Prices valid until ${fullQ.validUntil}`, margin + colW + 3, footY + 21);
+
+    doc.setFont(undefined, 'normal');
+    doc.setFontSize(8);
+    doc.setTextColor(20, 33, 61);
+    doc.text('Authorised Signatory For', margin + colW * 2.5, footY + 24, { align: 'center' });
+    doc.setFont(undefined, 'bold');
+    doc.text(String(db.settings.storeName || 'Sri Murugan Stores'), margin + colW * 2.5, footY + 29, { align: 'center' });
+
+    return doc.output('blob');
+  }
+
   // ================= EMPLOYEES, ROLES & AUDIT =================
   if (method === 'GET' && path === '/employees') {
     requireStaff(db, config, 'employees.view');
@@ -3711,6 +4479,210 @@ function dispatchRequest(config) {
   if (method === 'GET' && path === '/employees/roles/all') {
     requireStaff(db, config, 'employees.view');
     return { success: true, data: { roles: [...db.roles], permissions: [...db.permissions] } };
+  }
+
+  if (method === 'GET' && path === '/employees/tracking') {
+    requireStaff(db, config, 'employees.view');
+    const dateKey = query.get('date') || new Date().toISOString().slice(0, 10);
+    const monthKey = query.get('month') || dateKey.slice(0, 7);
+
+    const rows = (db.employees || []).map((emp) => {
+      const user = db.users.find((u) => u.id === emp.userId);
+      const role = user ? db.roles.find((r) => r.id === user.roleId) : null;
+      const dayAttendance =
+        (db.employeeAttendance || []).find((a) => a.employeeId === emp.id && a.date === dateKey) || null;
+      const monthAttendances = (db.employeeAttendance || []).filter(
+        (a) => a.employeeId === emp.id && String(a.date || '').startsWith(monthKey)
+      );
+      const presentDays = monthAttendances.filter((a) => a.status === 'PRESENT').length;
+      const halfDays = monthAttendances.filter((a) => a.status === 'HALF_DAY').length;
+      const absentDays = monthAttendances.filter((a) => a.status === 'ABSENT').length;
+      const leaveDays = monthAttendances.filter((a) => a.status === 'LEAVE').length;
+      const totalHours = roundQty(monthAttendances.reduce((s, a) => s + Number(a.hoursWorked || 0), 0));
+
+      const baseSalary = Number(emp.salary || 0);
+      const savedPay = (db.employeePayroll || []).find(
+        (p) => p.employeeId === emp.id && p.month === monthKey
+      );
+      const bonus = Number(savedPay?.bonus || 0);
+      const deduction = Number(savedPay?.deduction || 0);
+      const netPayable = roundMoney(Math.max(0, baseSalary + bonus - deduction));
+
+      const daySales = (db.sales || []).filter(
+        (s) =>
+          s.cashierId === emp.userId &&
+          s.status !== 'CANCELLED' &&
+          toLocalDayKey(s.createdAt) === dateKey
+      );
+      const billsCount = daySales.length;
+      const salesTotal = roundMoney(daySales.reduce((s, x) => s + Number(x.totalAmount || 0), 0));
+      const stockMovesCount = (db.inventoryTransactions || []).filter(
+        (t) => t.createdById === emp.userId && toLocalDayKey(t.createdAt) === dateKey
+      ).length;
+      const auditActionsCount = (db.auditLogs || []).filter(
+        (l) => l.userId === emp.userId && toLocalDayKey(l.createdAt) === dateKey
+      ).length;
+      const workLogs = (db.employeeWorkLogs || []).filter(
+        (w) => w.employeeId === emp.id && w.date === dateKey
+      );
+
+      return {
+        ...emp,
+        user: user
+          ? { id: user.id, fullName: user.fullName, email: user.email, phone: user.phone, isActive: user.isActive, lastLoginAt: user.lastLoginAt, role }
+          : null,
+        attendance: dayAttendance,
+        monthlySummary: { presentDays, halfDays, absentDays, leaveDays, totalHours },
+        payroll: {
+          month: monthKey,
+          baseSalary,
+          bonus,
+          deduction,
+          netPayable,
+          status: savedPay?.status || 'PENDING',
+          paidAt: savedPay?.paidAt || null,
+          paymentMethod: savedPay?.paymentMethod || 'BANK_TRANSFER',
+          notes: savedPay?.notes || '',
+        },
+        workDone: {
+          billsCount,
+          salesTotal,
+          stockMovesCount,
+          auditActionsCount,
+          workLogs,
+        },
+      };
+    });
+
+    return { success: true, data: { date: dateKey, month: monthKey, employees: rows } };
+  }
+
+  if (method === 'POST' && path === '/employees/attendance') {
+    const { user: actor } = requireStaff(db, config, 'employees.manage');
+    const empId = Number(body.employeeId);
+    const dateKey = String(body.date || new Date().toISOString().slice(0, 10));
+    const status = body.status || 'PRESENT';
+    const checkIn = status === 'ABSENT' || status === 'LEAVE' ? '' : (body.checkIn || '09:00');
+    const checkOut = status === 'ABSENT' || status === 'LEAVE' ? '' : (body.checkOut || '21:00');
+
+    let hoursWorked = 0;
+    if (checkIn && checkOut) {
+      const [h1, m1] = checkIn.split(':').map(Number);
+      const [h2, m2] = checkOut.split(':').map(Number);
+      const diff = (h2 * 60 + m2 - (h1 * 60 + m1)) / 60;
+      hoursWorked = diff > 0 ? roundQty(diff) : 0;
+    }
+    if (status === 'HALF_DAY' && hoursWorked > 6) hoursWorked = 4.5;
+
+    db.employeeAttendance = db.employeeAttendance || [];
+    let rec = db.employeeAttendance.find((a) => a.employeeId === empId && a.date === dateKey);
+    if (rec) {
+      Object.assign(rec, { status, checkIn, checkOut, hoursWorked, notes: body.notes ?? rec.notes });
+    } else {
+      rec = {
+        id: nextId(db.employeeAttendance),
+        employeeId: empId,
+        date: dateKey,
+        status,
+        checkIn,
+        checkOut,
+        hoursWorked,
+        notes: body.notes || '',
+      };
+      db.employeeAttendance.unshift(rec);
+    }
+    const emp = db.employees.find((e) => e.id === empId);
+    const u = emp ? db.users.find((x) => x.id === emp.userId) : null;
+    addAudit(db, actor.id, 'UPDATE', 'ATTENDANCE', `Marked ${u?.fullName || empId} ${status} on ${dateKey}`);
+    saveDb(db);
+    return { success: true, data: rec };
+  }
+
+  if (method === 'POST' && path === '/employees/payroll/pay') {
+    const { user: actor } = requireStaff(db, config, 'employees.manage');
+    const empId = Number(body.employeeId);
+    const emp = db.employees.find((e) => e.id === empId);
+    if (!emp) throw new HttpError(404, 'Employee not found.');
+    const monthKey = String(body.month || new Date().toISOString().slice(0, 7));
+    const baseSalary = body.baseSalary !== undefined ? Number(body.baseSalary) : Number(emp.salary || 0);
+    if (body.baseSalary !== undefined) emp.salary = baseSalary;
+    const bonus = Number(body.bonus || 0);
+    const deduction = Number(body.deduction || 0);
+    const netPayable = roundMoney(Math.max(0, baseSalary + bonus - deduction));
+    const nextStatus = body.status || 'PAID';
+
+    db.employeePayroll = db.employeePayroll || [];
+    let rec = db.employeePayroll.find((p) => p.employeeId === empId && p.month === monthKey);
+    const wasPaid = rec?.status === 'PAID';
+    if (rec) {
+      Object.assign(rec, {
+        baseSalary,
+        bonus,
+        deduction,
+        netPayable,
+        status: nextStatus,
+        paymentMethod: body.paymentMethod || rec.paymentMethod || 'BANK_TRANSFER',
+        notes: body.notes ?? rec.notes,
+        paidAt: nextStatus === 'PAID' ? new Date().toISOString() : null,
+      });
+    } else {
+      rec = {
+        id: nextId(db.employeePayroll),
+        employeeId: empId,
+        month: monthKey,
+        baseSalary,
+        bonus,
+        deduction,
+        netPayable,
+        status: nextStatus,
+        paymentMethod: body.paymentMethod || 'BANK_TRANSFER',
+        notes: body.notes || '',
+        paidAt: nextStatus === 'PAID' ? new Date().toISOString() : null,
+      };
+      db.employeePayroll.unshift(rec);
+    }
+
+    const u = db.users.find((x) => x.id === emp.userId);
+    if (nextStatus === 'PAID' && !wasPaid && netPayable > 0) {
+      db.expenses = db.expenses || [];
+      db.expenses.unshift({
+        id: nextId(db.expenses),
+        category: 'SALARY',
+        description: `Salary for ${u?.fullName || emp.employeeCode} (${monthKey})`,
+        amount: netPayable,
+        expenseDate: new Date().toISOString(),
+        paymentMode: rec.paymentMethod,
+        reference: `PAY-${emp.employeeCode}-${monthKey}`,
+        createdById: actor.id,
+        isDemo: false,
+      });
+    }
+    addAudit(db, actor.id, 'PAYROLL', 'EMPLOYEES', `${nextStatus === 'PAID' ? 'Paid' : 'Updated'} salary (${monthKey}) for ${u?.fullName || empId}: INR ${netPayable}`);
+    saveDb(db);
+    return { success: true, data: rec };
+  }
+
+  if (method === 'POST' && path === '/employees/work-logs') {
+    const { user: actor } = requireStaff(db, config, 'employees.manage');
+    const empId = Number(body.employeeId);
+    if (!body.taskTitle?.trim()) throw new HttpError(400, 'Task title is required.');
+    db.employeeWorkLogs = db.employeeWorkLogs || [];
+    const entry = {
+      id: nextId(db.employeeWorkLogs),
+      employeeId: empId,
+      date: String(body.date || new Date().toISOString().slice(0, 10)),
+      taskTitle: String(body.taskTitle).trim(),
+      category: body.category || 'OTHER',
+      status: body.status || 'DONE',
+      notes: body.notes ? String(body.notes).trim() : '',
+      createdAt: new Date().toISOString(),
+    };
+    db.employeeWorkLogs.unshift(entry);
+    const emp = db.employees.find((e) => e.id === empId);
+    const u = emp ? db.users.find((x) => x.id === emp.userId) : null;
+    addAudit(db, actor.id, 'WORK_LOG', 'EMPLOYEES', `Logged task for ${u?.fullName || empId}: ${entry.taskTitle}`);
+    saveDb(db);
+    return { success: true, data: entry };
   }
 
   if (method === 'GET' && path === '/employees/audit-logs') {
@@ -3770,6 +4742,9 @@ function dispatchRequest(config) {
     const u = db.users.find((x) => x.id === emp.userId);
     if (u && body.isActive !== undefined) u.isActive = Boolean(body.isActive);
     if (body.status) emp.status = body.status;
+    if (body.salary !== undefined) emp.salary = Number(body.salary);
+    if (body.designation) emp.designation = body.designation;
+    if (body.department) emp.department = body.department;
     addAudit(db, actor.id, 'UPDATE', 'EMPLOYEES', `Updated status for ${u?.fullName}`);
     saveDb(db);
     return { success: true, data: emp };
@@ -3835,4 +4810,4 @@ export async function mockApiAdapter(config) {
   });
 }
 
-export { dispatchRequest, HttpError, normalizePath, parseBody };
+export { dispatchRequest, HttpError, normalizePath, parseBody, buildPickingSessionResponse };

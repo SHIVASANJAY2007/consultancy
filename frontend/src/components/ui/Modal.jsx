@@ -23,7 +23,7 @@ export function Modal({ open, onClose, title, subtitle, children, size = 'md' })
   return (
     <div
       className="fixed inset-0 z-50 flex items-center justify-center p-4"
-      style={{ backgroundColor: 'rgba(23, 23, 23, 0.45)' }}
+      style={{ backgroundColor: 'rgba(32, 56, 80, 0.52)' }}
       role="dialog"
       aria-modal="true"
     >

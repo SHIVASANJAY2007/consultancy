@@ -212,6 +212,7 @@ async function getInventoryOverview(query = {}) {
         barcode: p.barcode,
         categoryName: p.category?.name,
         unitCode: p.unit?.shortCode,
+        position: p.position || null,
         minStockLevel: Number(p.minStockLevel),
         availableQty: Number(availableQty.toFixed(3)),
         reservedQty: Number(reservedQty.toFixed(3)),

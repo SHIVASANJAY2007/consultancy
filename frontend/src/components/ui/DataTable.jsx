@@ -61,11 +61,11 @@ export function DataTable({
 
   return (
     <div className="erp-card overflow-hidden">
-      <div className="overflow-x-auto">
-        <table className="w-full text-left border-collapse text-sm">
+      <div className="overflow-x-auto lg:overflow-x-visible">
+        <table className="w-full text-left border-collapse text-xs">
           <thead>
             <tr
-              className="border-b text-xs uppercase tracking-wider"
+              className="border-b text-[11px] uppercase tracking-wider"
               style={{
                 backgroundColor: 'var(--color-surface-subtle)',
                 borderColor: 'var(--color-border)',
@@ -75,7 +75,7 @@ export function DataTable({
               {columns.map((col) => (
                 <th
                   key={col.key}
-                  className={`px-4 py-2.5 font-semibold whitespace-nowrap ${
+                  className={`px-2 sm:px-2.5 py-2 font-semibold whitespace-nowrap ${
                     col.align === 'right' ? 'text-right' : ''
                   }`}
                 >
@@ -93,7 +93,7 @@ export function DataTable({
                 {columns.map((col) => (
                   <td
                     key={col.key}
-                    className={`px-4 py-2.5 align-middle ${col.align === 'right' ? 'text-right' : ''} ${
+                    className={`px-2 sm:px-2.5 py-2 align-middle ${col.align === 'right' ? 'text-right' : ''} ${
                       col.mono ? 'font-mono-num' : ''
                     }`}
                   >

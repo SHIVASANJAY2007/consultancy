@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef } from 'react';
+ import { useState, useEffect, useRef } from 'react';
 import { NavLink, Outlet, useNavigate, Link } from 'react-router-dom';
 import {
   LayoutDashboard,
@@ -14,6 +14,8 @@ import {
   BookOpenCheck,
   ShoppingBag,
   ReceiptText,
+  FileSpreadsheet,
+  Mic,
   BarChart3,
   UserCog,
   Settings,
@@ -41,17 +43,22 @@ import { api, getErrorMessage, NOTIFICATIONS_UPDATED_EVENT } from '../services/a
 import { formatDateIN, formatTime12, formatINR, formatDateTimeIN } from '../utils/formatters';
 import { Modal } from '../components/ui/Modal';
 import { Button } from '../components/ui/Button';
+import { getStaffHomeRoute } from '../config/constants';
 
 const NAV_GROUPS = [
   {
     id: 'core',
     titleKey: 'nav.groups.operations',
     items: [
-      { to: '/', labelKey: 'nav.dashboard', icon: LayoutDashboard, perm: 'dashboard.view' },
-      { to: '/inventory', labelKey: 'nav.stockInventory', icon: Boxes, perm: 'inventory.view' },
-      { to: '/suppliers', labelKey: 'nav.supplierMgmt', icon: Truck, perm: 'suppliers.view' },
-      { to: '/billing', labelKey: 'nav.billing', icon: ReceiptText, perm: 'pos.access' },
-      { to: '/notifications', labelKey: 'nav.notifications', icon: Bell, perm: 'dashboard.view', showUnreadBadge: true },
+      { to: '/dashboard', labelKey: 'nav.dashboard', icon: LayoutDashboard, perm: 'dashboard.view', highlight: true },
+      { to: '/inventory', labelKey: 'nav.stockInventory', icon: Boxes, perm: 'inventory.view', highlight: true },
+      { to: '/suppliers', labelKey: 'nav.supplierMgmt', icon: Truck, perm: 'suppliers.view', highlight: true },
+      { to: '/billing', labelKey: 'nav.billing', icon: ReceiptText, perm: 'pos.access', highlight: true },
+      { to: '/retail-sales', labelKey: 'nav.retailSales', icon: FileSpreadsheet, perm: 'pos.access' },
+      { to: '/quotations', labelKey: 'nav.quotations', icon: ClipboardList, perm: 'pos.access' },
+      { to: '/picking', labelKey: 'nav.pickingAssistant', icon: Mic, perm: 'pos.access' },
+      { to: '/employees', labelKey: 'nav.employees', icon: UserCog, perm: 'employees.view' },
+      { to: '/notifications', labelKey: 'nav.notifications', icon: Bell, perm: 'dashboard.view', showUnreadBadge: true, highlight: true },
     ],
   },
 ];
@@ -245,8 +252,8 @@ export function ErpLayout() {
           className="flex h-14 items-center justify-between border-b px-3.5 shrink-0"
           style={{ borderColor: 'var(--color-border)' }}
         >
-          <Link to="/" className="flex items-center gap-2.5 min-w-0" onClick={() => setMobileOpen(false)}>
-            <img src="/SMS.png" alt="Sri Murugan Stores" className="h-8 w-8 shrink-0 rounded-lg object-cover" />
+          <Link to={getStaffHomeRoute(user)} className="flex items-center gap-2.5 min-w-0" onClick={() => setMobileOpen(false)}>
+            <img src="/SMS.png" alt="Sri Murugan Stores" className="h-8 w-8 shrink-0 rounded-lg object-contain bg-[#FFFAEC] p-0.5 border" style={{ borderColor: 'var(--color-border)' }} />
             {expanded && (
               <div className="min-w-0">
                 <div className="font-display text-sm font-bold truncate" style={{ color: 'var(--color-ink)' }}>
@@ -317,7 +324,7 @@ export function ErpLayout() {
                           {isActive && (
                             <span
                               className="absolute left-0 top-1.5 bottom-1.5 w-1 rounded-r"
-                              style={{ backgroundColor: 'var(--color-accent)' }}
+                              style={{ backgroundColor: 'var(--color-active-bg)' }}
                             />
                           )}
                           <Icon
@@ -345,7 +352,7 @@ export function ErpLayout() {
 
         <div className="border-t p-2.5 shrink-0 space-y-1" style={{ borderColor: 'var(--color-border)' }}>
           <Link
-            to="/shop"
+            to="/"
             className="flex items-center gap-2.5 rounded-lg px-2.5 py-2 text-[13px] font-semibold whitespace-nowrap transition-colors hover:brightness-95"
             style={{ backgroundColor: 'var(--color-active-bg)', color: 'var(--color-active-fg)' }}
           >
@@ -826,7 +833,7 @@ export function ErpLayout() {
         </header>
 
         {/* Main Content */}
-        <main className="flex-1 p-4 sm:p-6 max-w-[1600px] w-full mx-auto min-w-0">
+        <main className="flex-1 p-4 sm:p-6 w-full min-w-0">
           <Outlet />
         </main>
       </div>
@@ -838,7 +845,7 @@ export function ErpLayout() {
       >
         {hasPermission('dashboard.view') && (
           <NavLink
-            to="/"
+            to="/dashboard"
             end
             className="flex flex-col items-center justify-center gap-0.5 text-[10px] font-semibold"
             style={({ isActive }) => ({ color: isActive ? 'var(--color-ink)' : 'var(--color-ink-muted)' })}

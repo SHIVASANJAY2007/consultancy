@@ -1,774 +1,184 @@
-import { useEffect, useState, useMemo } from 'react';
-import { Link } from 'react-router-dom';
-import {
-  ShoppingCart,
-  Search,
-  User,
-  LogOut,
-  Plus,
-  Minus,
-  Truck,
-  Store,
-  PackageCheck,
-  ArrowLeft,
-  Sparkles,
-  PhoneCall,
-  Sun,
-  Moon,
-} from 'lucide-react';
-import { shopApi, getErrorMessage } from '../../services/api';
-import { useToast } from '../../contexts/ToastContext';
+import { useMemo, useRef } from 'react';
+import { PackageSearch } from 'lucide-react';
 import { useLanguage } from '../../contexts/LanguageContext';
-import { useTheme } from '../../contexts/ThemeContext';
-import { formatINR, formatDateTimeIN } from '../../utils/formatters';
 import { Button } from '../../components/ui/Button';
-import { Badge } from '../../components/ui/Badge';
-import { Modal } from '../../components/ui/Modal';
-import { LanguageToggle } from '../../components/ui/LanguageToggle';
-import { getProductImageUrl } from '../../utils/productImages';
+import { MorphingInfinity } from '@/components/loading-ui/morphing-infinity';
+import { StorefrontHero } from './components/StorefrontHero';
+import { CategoryRail } from './components/CategoryRail';
+import { ProductCard } from './components/ProductCard';
+import { useStorefront } from './StorefrontShell';
 
 export function StorefrontPage() {
-  const toast = useToast();
-  const { t, lang, productName, categoryName, brandName } = useLanguage();
-  const { theme, toggle: toggleTheme } = useTheme();
-  const [catalog, setCatalog] = useState({ store: {}, categories: [], products: [] });
-  const [loading, setLoading] = useState(true);
-  const [search, setSearch] = useState('');
-  const [selectedCat, setSelectedCat] = useState('');
+  const { t, productName, categoryName, brandName } = useLanguage();
+  const catalogSectionRef = useRef(null);
 
-  const [customer, setCustomer] = useState(() => {
-    try {
-      const c = localStorage.getItem('grozify_customer_profile');
-      return c ? JSON.parse(c) : null;
-    } catch {
-      return null;
-    }
-  });
+  const {
+    catalog,
+    loading,
+    search,
+    setSearch,
+    selectedCat,
+    setSelectedCat,
+    inStockOnly,
+    setInStockOnly,
+    dealsOnly,
+    setDealsOnly,
+    sortBy,
+    setSortBy,
+    cartQtyById,
+    isAuthenticated,
+    openProductOrPromptLogin,
+    freeThreshold,
+    storePhoneClean,
+    addToCart,
+    updateQty,
+  } = useStorefront();
 
-  const [cart, setCart] = useState([]);
-  const [cartOpen, setCartOpen] = useState(false);
-  const [authModalOpen, setAuthModalOpen] = useState(false);
-  const [authMode, setAuthMode] = useState('login'); // login | register
-  const [authForm, setAuthForm] = useState({ fullName: '', phone: '', email: '', password: '' });
-  const [ordersOpen, setOrdersOpen] = useState(false);
-  const [myOrders, setMyOrders] = useState([]);
+  const categoryCounts = useMemo(() => {
+    const map = new Map();
+    catalog.products.forEach((p) => {
+      const key = String(p.categoryId);
+      map.set(key, (map.get(key) || 0) + 1);
+    });
+    return map;
+  }, [catalog.products]);
 
-  // Checkout fields
-  const [fulfillmentType, setFulfillmentType] = useState('DELIVERY');
-  const [paymentMethod, setPaymentMethod] = useState('COD');
-  const [addressId, setAddressId] = useState('');
-  const [newAddress, setNewAddress] = useState({ line1: '', city: 'Coimbatore', pincode: '' });
-  const [placingOrder, setPlacingOrder] = useState(false);
+  const inStockCount = useMemo(
+    () => catalog.products.filter((p) => p.inStock).length,
+    [catalog.products]
+  );
 
-  const loadCatalog = async () => {
-    setLoading(true);
-    try {
-      const res = await shopApi.get('/storefront/catalog');
-      setCatalog(res.data.data);
-    } catch (err) {
-      toast.error(getErrorMessage(err, 'Failed to load store catalog'));
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  useEffect(() => {
-    loadCatalog();
-    if (localStorage.getItem('grozify_customer_token')) {
-      shopApi
-        .get('/storefront/me')
-        .then((res) => {
-          if (res.data?.data) {
-            setCustomer(res.data.data);
-            localStorage.setItem('grozify_customer_profile', JSON.stringify(res.data.data));
-          }
-        })
-        .catch((err) => {
-          if (err?.response?.status === 401) {
-            localStorage.removeItem('grozify_customer_token');
-            localStorage.removeItem('grozify_customer_profile');
-            setCustomer(null);
-          }
-        });
-    }
-  }, []);
-
-  useEffect(() => {
-    if (customer?.addresses?.length && !addressId) {
-      setAddressId(String(customer.addresses[0].id));
-    }
-  }, [customer, addressId]);
+  const topDeals = useMemo(() => {
+    return [...catalog.products]
+      .filter((p) => p.inStock && Number(p.mrp) > Number(p.sellingPrice))
+      .sort((a, b) => {
+        const pctA = a.mrp > 0 ? (a.mrp - a.sellingPrice) / a.mrp : 0;
+        const pctB = b.mrp > 0 ? (b.mrp - b.sellingPrice) / b.mrp : 0;
+        return pctB - pctA;
+      })
+      .slice(0, 8);
+  }, [catalog.products]);
 
   const filteredProducts = useMemo(() => {
     const q = search.trim().toLowerCase();
-    return catalog.products.filter((p) => {
+    const list = catalog.products.filter((p) => {
       if (selectedCat && String(p.categoryId) !== String(selectedCat)) return false;
+      if (inStockOnly && !p.inStock) return false;
+      if (dealsOnly && !(Number(p.mrp) > Number(p.sellingPrice))) return false;
       if (!q) return true;
       return (
         p.name.toLowerCase().includes(q) ||
         productName(p).toLowerCase().includes(q) ||
+        (p.sku || '').toLowerCase().includes(q) ||
         (p.category?.name || '').toLowerCase().includes(q) ||
-        categoryName(p.category).toLowerCase().includes(q)
+        categoryName(p.category).toLowerCase().includes(q) ||
+        (p.brand?.name || '').toLowerCase().includes(q) ||
+        brandName(p.brand).toLowerCase().includes(q)
       );
     });
-  }, [catalog.products, search, selectedCat, productName, categoryName]);
 
-  const cartQtyById = useMemo(() => {
-    const map = new Map();
-    cart.forEach((c) => map.set(c.product.id, c.quantity));
-    return map;
-  }, [cart]);
-
-  const addToCart = (p) => {
-    if (!p.inStock) return;
-    setCart((prev) => {
-      const ex = prev.find((c) => c.product.id === p.id);
-      if (ex) {
-        if (ex.quantity + 1 > p.availableStock) {
-          toast.error(`Only ${p.availableStock} available right now.`);
-          return prev;
-        }
-        return prev.map((c) => (c.product.id === p.id ? { ...c, quantity: c.quantity + 1 } : c));
-      }
-      return [...prev, { product: p, quantity: 1 }];
-    });
-    toast.success(`Added ${p.name}`);
-  };
-
-  const updateQty = (productId, qty) => {
-    if (qty <= 0) {
-      setCart((prev) => prev.filter((c) => c.product.id !== productId));
-      return;
+    if (sortBy === 'price-asc') {
+      return [...list].sort((a, b) => Number(a.sellingPrice) - Number(b.sellingPrice));
     }
-    setCart((prev) =>
-      prev.map((c) => {
-        if (c.product.id !== productId) return c;
-        if (qty > c.product.availableStock) {
-          toast.error(`Max available stock is ${c.product.availableStock}`);
-          return c;
-        }
-        return { ...c, quantity: qty };
-      })
-    );
-  };
-
-  const freeThreshold = Number(catalog.store.freeDeliveryThreshold || 500);
-
-  const cartSummary = useMemo(() => {
-    let subtotal = 0;
-    let tax = 0;
-    cart.forEach(({ product, quantity }) => {
-      const s = quantity * product.sellingPrice;
-      const t = (s * product.taxRate) / 100;
-      subtotal += s;
-      tax += t;
-    });
-    const fee =
-      fulfillmentType === 'DELIVERY' && subtotal > 0 && subtotal < freeThreshold
-        ? Number(catalog.store.deliveryFee || 30)
-        : 0;
-    const remainingForFreeDelivery = Math.max(0, Number((freeThreshold - subtotal).toFixed(2)));
-    return {
-      subtotal: Number(subtotal.toFixed(2)),
-      tax: Number(tax.toFixed(2)),
-      fee,
-      remainingForFreeDelivery,
-      total: Number((subtotal + tax + fee).toFixed(2)),
-    };
-  }, [cart, fulfillmentType, catalog.store, freeThreshold]);
-
-  const totalCartCount = cart.reduce((s, c) => s + c.quantity, 0);
-
-  const handleAuth = async (e) => {
-    e.preventDefault();
-    try {
-      const endpoint = authMode === 'login' ? '/storefront/login' : '/storefront/register';
-      const payload =
-        authMode === 'login'
-          ? { phoneOrEmail: authForm.phone, password: authForm.password }
-          : authForm;
-      const res = await shopApi.post(endpoint, payload);
-      const { token, customer: profile } = res.data.data;
-      localStorage.setItem('grozify_customer_token', token);
-      localStorage.setItem('grozify_customer_profile', JSON.stringify(profile));
-      setCustomer(profile);
-      setAuthModalOpen(false);
-      toast.success(`Welcome, ${profile.fullName}`);
-    } catch (err) {
-      toast.error(getErrorMessage(err));
+    if (sortBy === 'price-desc') {
+      return [...list].sort((a, b) => Number(b.sellingPrice) - Number(a.sellingPrice));
     }
-  };
-
-  const loadMyOrders = async () => {
-    try {
-      const res = await shopApi.get('/storefront/orders');
-      setMyOrders(res.data.data || []);
-      setOrdersOpen(true);
-    } catch (err) {
-      toast.error(getErrorMessage(err));
-    }
-  };
-
-  const handlePlaceOrder = async (e) => {
-    e.preventDefault();
-    if (!customer) {
-      setAuthModalOpen(true);
-      toast.info('Please sign in or register to complete your order.');
-      return;
-    }
-    setPlacingOrder(true);
-    try {
-      const payload = {
-        fulfillmentType,
-        paymentMethod,
-        addressId: fulfillmentType === 'DELIVERY' && addressId ? Number(addressId) : null,
-        newAddress:
-          fulfillmentType === 'DELIVERY' && !addressId
-            ? { label: 'Home', line1: newAddress.line1, city: newAddress.city, pincode: newAddress.pincode, state: 'Tamil Nadu' }
-            : null,
-        items: cart.map((c) => ({ productId: c.product.id, quantity: c.quantity })),
-      };
-      const res = await shopApi.post('/storefront/orders', payload);
-      const createdOrder = res.data.data;
-      if (createdOrder?.savedAddress) {
-        setCustomer((prev) => {
-          if (!prev) return prev;
-          const nextProfile = {
-            ...prev,
-            addresses: [createdOrder.savedAddress, ...(prev.addresses || [])],
-          };
-          localStorage.setItem('grozify_customer_profile', JSON.stringify(nextProfile));
-          return nextProfile;
-        });
-        setAddressId(String(createdOrder.savedAddress.id));
-      }
-      toast.success(
-        lang === 'ta'
-          ? `ஆர்டர் ${createdOrder.orderNumber} பதிவு செய்யப்பட்டது!`
-          : `Order ${createdOrder.orderNumber} placed!`
+    if (sortBy === 'savings') {
+      return [...list].sort(
+        (a, b) => Math.max(0, b.mrp - b.sellingPrice) - Math.max(0, a.mrp - a.sellingPrice)
       );
-      setCart([]);
-      setCartOpen(false);
-      loadCatalog();
-      loadMyOrders();
-    } catch (err) {
-      toast.error(getErrorMessage(err));
-    } finally {
-      setPlacingOrder(false);
     }
+    if (sortBy === 'name') {
+      return [...list].sort((a, b) => productName(a).localeCompare(productName(b)));
+    }
+    return list;
+  }, [catalog.products, search, selectedCat, inStockOnly, dealsOnly, sortBy, productName, categoryName, brandName]);
+
+  const hasActiveFilters = Boolean(search.trim() || selectedCat || inStockOnly || dealsOnly || sortBy !== 'featured');
+
+  const resetFilters = () => {
+    setSearch('');
+    setSelectedCat('');
+    setInStockOnly(false);
+    setDealsOnly(false);
+    setSortBy('featured');
   };
 
-  const storePhoneClean = (catalog.store.phone || '9894010000').replace(/\D/g, '').slice(-10);
+  const scrollToCatalog = () => {
+    catalogSectionRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  };
 
   return (
-    <div className="min-h-screen pb-20 sm:pb-8" style={{ backgroundColor: 'var(--color-storefront-bg)' }}>
-      {/* Warm Storefront Header */}
-      <header
-        className="sticky top-0 z-30 border-b"
-        style={{ backgroundColor: 'var(--color-surface)', borderColor: 'var(--color-border)' }}
-      >
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-3">
-          <div className="flex items-center gap-3 min-w-0">
-            <img src="/SMS.png" alt="Sri Murugan Stores" className="h-9 w-9 rounded-xl object-cover shrink-0" />
-            <div className="min-w-0">
-              <div className="font-display font-bold text-sm sm:text-base truncate">
-                {catalog.store.storeName || 'Sri Murugan Stores'}
-              </div>
-              <div className="text-[11px] truncate hidden sm:block" style={{ color: 'var(--color-ink-muted)' }}>
-                {catalog.store.operatingHours || 'Open Daily 7:00 AM – 10:00 PM'} · Live Store Stock
-              </div>
-            </div>
-          </div>
+    <main className="flex-1 w-full px-4 sm:px-6 lg:px-8 py-5 space-y-5">
+      <StorefrontHero
+        store={catalog.store}
+        freeThreshold={freeThreshold}
+        storePhoneClean={storePhoneClean}
+        totalProducts={catalog.products.length}
+        inStockCount={inStockCount}
+        categoriesCount={catalog.categories.length}
+        topDeals={topDeals}
+        cartQtyById={cartQtyById}
+        onAddToCart={addToCart}
+        onUpdateQty={updateQty}
+        onOpenProduct={openProductOrPromptLogin}
+        onBrowseDeals={() => {
+          setDealsOnly(true);
+          setSortBy('savings');
+          scrollToCatalog();
+        }}
+        onScrollToCatalog={scrollToCatalog}
+      />
 
-          <div className="flex items-center gap-2 shrink-0">
-            <LanguageToggle compact />
-            <Button variant="secondary" size="sm" onClick={toggleTheme} aria-label="Toggle Light/Dark theme">
-              {theme === 'dark' ? <Sun className="h-3.5 w-3.5" /> : <Moon className="h-3.5 w-3.5" />}
-            </Button>
-            <Link
-              to="/login"
-              className="hidden sm:inline-flex items-center gap-1 text-xs font-medium hover:underline mr-2"
-              style={{ color: 'var(--color-ink-muted)' }}
-            >
-              <ArrowLeft className="h-3.5 w-3.5" /> {t('shop.staffErp')}
-            </Link>
-            {customer ? (
-              <>
-                <Button variant="secondary" size="sm" onClick={loadMyOrders}>
-                  <PackageCheck className="h-3.5 w-3.5" /> {t('shop.myOrders')}
-                </Button>
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  onClick={() => {
-                    localStorage.removeItem('grozify_customer_token');
-                    localStorage.removeItem('grozify_customer_profile');
-                    setCustomer(null);
-                  }}
-                  aria-label="Sign out"
-                >
-                  <LogOut className="h-3.5 w-3.5" />
-                </Button>
-              </>
-            ) : (
-              <Button variant="secondary" size="sm" onClick={() => setAuthModalOpen(true)}>
-                <User className="h-3.5 w-3.5" /> {t('shop.signIn')}
+      <div ref={catalogSectionRef} className="scroll-mt-20 space-y-4">
+        <CategoryRail
+          categories={catalog.categories}
+          categoryCounts={categoryCounts}
+          totalProducts={catalog.products.length}
+          selectedCat={selectedCat}
+          onSelectCat={setSelectedCat}
+          inStockOnly={inStockOnly}
+          onToggleInStockOnly={() => setInStockOnly((v) => !v)}
+          dealsOnly={dealsOnly}
+          onToggleDealsOnly={() => setDealsOnly((v) => !v)}
+          sortBy={sortBy}
+          onSortChange={setSortBy}
+          filteredCount={filteredProducts.length}
+          hasActiveFilters={hasActiveFilters}
+          onResetFilters={resetFilters}
+        />
+
+        {loading ? (
+          <MorphingInfinity className="size-24" containerClassName="min-h-[320px]" />
+        ) : filteredProducts.length === 0 ? (
+          <div className="erp-card p-10 text-center space-y-3">
+            <PackageSearch className="h-9 w-9 mx-auto" style={{ color: 'var(--color-ink-muted)' }} />
+            <div className="font-display font-bold text-base">{t('shop.noProductsTitle')}</div>
+            <p className="text-xs max-w-md mx-auto" style={{ color: 'var(--color-ink-muted)' }}>
+              {t('shop.noProductsSub')}
+            </p>
+            {hasActiveFilters && (
+              <Button size="sm" variant="secondary" onClick={resetFilters}>
+                {t('shop.clearFilters')}
               </Button>
             )}
-            <Button size="sm" onClick={() => setCartOpen(true)}>
-              <ShoppingCart className="h-3.5 w-3.5" /> {t('shop.cart')} ({totalCartCount})
-            </Button>
           </div>
-        </div>
-      </header>
-
-      <main className="max-w-7xl mx-auto px-4 sm:px-6 py-6 space-y-6">
-        {/* Deep Night & Saffron Neighborhood Store Hero */}
-        <div className="erp-card-dark p-6 sm:p-8 grid grid-cols-1 lg:grid-cols-12 gap-6 items-center">
-          <div className="lg:col-span-7 space-y-3">
-            <span
-              className="inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-[11px] font-bold uppercase tracking-wider"
-              style={{ backgroundColor: 'var(--color-accent)', color: 'var(--color-accent-ink)' }}
-            >
-              <Sparkles className="h-3 w-3" /> {t('shop.badge')}
-            </span>
-            <h1 className="text-2xl sm:text-3xl font-bold text-white leading-tight">
-              {t('shop.heroTitle')}
-            </h1>
-            <p className="text-sm leading-relaxed" style={{ color: 'var(--color-charcoal-muted)' }}>
-              {t('shop.heroSub', { amount: formatINR(freeThreshold) })}
-            </p>
-            <div className="pt-1 flex flex-wrap items-center gap-3 text-xs" style={{ color: 'var(--color-charcoal-muted)' }}>
-              <a
-                href={`https://wa.me/91${storePhoneClean}`}
-                target="_blank"
-                rel="noreferrer"
-                className="inline-flex items-center gap-1.5 font-semibold hover:underline"
-                style={{ color: 'var(--color-accent)' }}
-              >
-                <PhoneCall className="h-3.5 w-3.5" /> WhatsApp Store Desk
-              </a>
-              <span>·</span>
-              <span>Cash on Delivery &amp; Pay at Counter</span>
-            </div>
-          </div>
-          <div className="lg:col-span-5">
-            <div className="relative">
-              <Search className="h-4 w-4 absolute left-3.5 top-1/2 -translate-y-1/2" style={{ color: 'var(--color-ink-muted)' }} />
-              <input
-                type="search"
-                value={search}
-                onChange={(e) => setSearch(e.target.value)}
-                placeholder={t('shop.searchPlaceholder')}
-                className="w-full rounded-xl border pl-10 pr-4 py-3 text-sm"
-                style={{
-                  backgroundColor: 'var(--color-surface)',
-                  color: 'var(--color-ink)',
-                  borderColor: 'var(--color-border-strong)',
-                }}
+        ) : (
+          <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 2xl:grid-cols-6 gap-4">
+            {filteredProducts.map((p) => (
+              <ProductCard
+                key={p.id}
+                product={p}
+                inCartQty={cartQtyById.get(p.id) || 0}
+                isAuthenticated={isAuthenticated}
+                onOpenProduct={openProductOrPromptLogin}
+                onAddToCart={addToCart}
+                onUpdateQty={updateQty}
               />
-            </div>
-          </div>
-        </div>
-
-        {/* Category Filter Chips */}
-        <div className="flex gap-2 overflow-x-auto pb-1">
-          <button
-            type="button"
-            onClick={() => setSelectedCat('')}
-            className="px-4 py-1.5 rounded-full text-xs font-semibold border whitespace-nowrap cursor-pointer transition-colors"
-            style={{
-              backgroundColor: selectedCat === '' ? 'var(--color-active-bg)' : 'var(--color-surface)',
-              color: selectedCat === '' ? 'var(--color-active-fg)' : 'var(--color-ink-muted)',
-              borderColor: selectedCat === '' ? 'var(--color-active-border)' : 'var(--color-border)',
-            }}
-          >
-            {t('shop.allCategories')} ({catalog.products.length})
-          </button>
-          {catalog.categories.map((c) => {
-            const active = String(selectedCat) === String(c.id);
-            return (
-              <button
-                key={c.id}
-                type="button"
-                onClick={() => setSelectedCat(String(c.id))}
-                className="px-4 py-1.5 rounded-full text-xs font-semibold border whitespace-nowrap cursor-pointer transition-colors"
-                style={{
-                  backgroundColor: active ? 'var(--color-active-bg)' : 'var(--color-surface)',
-                  color: active ? 'var(--color-active-fg)' : 'var(--color-ink-muted)',
-                  borderColor: active ? 'var(--color-active-border)' : 'var(--color-border)',
-                }}
-              >
-                {c.name && categoryName(c)}
-              </button>
-            );
-          })}
-        </div>
-
-        {/* Product Grid using minmax(0, 1fr) */}
-        {loading ? (
-          <div className="grid-auto-cards">
-            {[...Array(8)].map((_, i) => <div key={i} className="erp-card h-44 animate-pulse" />)}
-          </div>
-        ) : filteredProducts.length === 0 ? (
-          <div className="erp-card p-10 text-center text-sm" style={{ color: 'var(--color-ink-muted)' }}>
-            No matching products found. Try another keyword or category.
-          </div>
-        ) : (
-          <div
-            className="grid gap-4"
-            style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(min(100%, 240px), 1fr))' }}
-          >
-            {filteredProducts.map((p) => {
-              const inCartQty = cartQtyById.get(p.id) || 0;
-              const savings = Math.max(0, Number(p.mrp) - Number(p.sellingPrice));
-              return (
-                <div
-                  key={p.id}
-                  className="erp-card p-4 flex flex-col justify-between gap-3 transition-transform hover:-translate-y-0.5 group"
-                >
-                  <div>
-                    <div
-                      className="relative rounded-xl overflow-hidden mb-3 border"
-                      style={{ backgroundColor: 'var(--color-image-well)', borderColor: 'var(--color-border)' }}
-                    >
-                      <img
-                        src={getProductImageUrl(p)}
-                        alt={productName(p)}
-                        loading="lazy"
-                        className="w-full h-36 object-cover transition-transform duration-200 group-hover:scale-105"
-                      />
-                      <div className="absolute top-2 left-2 right-2 flex items-center justify-between gap-2 pointer-events-none">
-                        <span
-                          className="text-[10px] font-bold uppercase tracking-wider truncate px-2 py-0.5 rounded-md border backdrop-blur-sm"
-                          style={{
-                            backgroundColor: 'var(--color-surface)',
-                            borderColor: 'var(--color-border)',
-                            color: 'var(--color-ink-muted)',
-                          }}
-                        >
-                          {categoryName(p.category) || (lang === 'ta' ? 'மளிகை' : 'Provision')}
-                        </span>
-                        <Badge tone={p.inStock ? 'success' : 'danger'}>
-                          {p.inStock ? (lang === 'ta' ? 'கையிருப்பு' : 'In Stock') : (lang === 'ta' ? 'இல்லை' : 'Out')}
-                        </Badge>
-                      </div>
-                    </div>
-                    <h3 className="font-semibold text-sm leading-snug">{productName(p)}</h3>
-                    <p className="text-xs mt-1" style={{ color: 'var(--color-ink-muted)' }}>
-                      {brandName(p.brand) || (lang === 'ta' ? 'கடை பிராண்ட்' : 'House Brand')} · GST {p.taxRate}%
-                    </p>
-                  </div>
-
-                  <div className="flex items-center justify-between gap-2 pt-3 border-t" style={{ borderColor: 'var(--color-border)' }}>
-                    <div>
-                      <div className="font-mono-num text-base font-bold" style={{ color: 'var(--color-ink)' }}>
-                        {formatINR(p.sellingPrice)}
-                      </div>
-                      <div className="flex items-center gap-1.5">
-                        <span className="font-mono-num text-[11px] line-through" style={{ color: 'var(--color-ink-muted)' }}>
-                          {formatINR(p.mrp)}
-                        </span>
-                        {savings > 0 && (
-                          <span className="text-[10px] font-bold" style={{ color: 'var(--color-success)' }}>
-                            Save {formatINR(savings)}
-                          </span>
-                        )}
-                      </div>
-                    </div>
-
-                    {inCartQty > 0 ? (
-                      <div
-                        className="inline-flex items-center rounded-lg border overflow-hidden"
-                        style={{
-                          backgroundColor: 'var(--color-accent)',
-                          borderColor: 'var(--color-accent)',
-                          color: 'var(--color-accent-ink)',
-                        }}
-                      >
-                        <button
-                          type="button"
-                          onClick={() => updateQty(p.id, inCartQty - 1)}
-                          className="px-2 py-1.5 hover:bg-black/10 cursor-pointer"
-                          aria-label="Decrease quantity"
-                        >
-                          <Minus className="h-3.5 w-3.5" />
-                        </button>
-                        <span className="px-2 font-mono-num text-xs font-bold">{inCartQty}</span>
-                        <button
-                          type="button"
-                          onClick={() => updateQty(p.id, inCartQty + 1)}
-                          className="px-2 py-1.5 hover:bg-black/10 cursor-pointer"
-                          aria-label="Increase quantity"
-                        >
-                          <Plus className="h-3.5 w-3.5" />
-                        </button>
-                      </div>
-                    ) : (
-                      <Button size="sm" disabled={!p.inStock} onClick={() => addToCart(p)}>
-                        <Plus className="h-3.5 w-3.5" /> {p.inStock ? t('shop.addBtn') : t('shop.outOfStock')}
-                      </Button>
-                    )}
-                  </div>
-                </div>
-              );
-            })}
-          </div>
-        )}
-      </main>
-
-      {/* Mobile Floating Cart Pill */}
-      {totalCartCount > 0 && (
-        <div className="sm:hidden fixed bottom-3 left-4 right-4 z-30">
-          <button
-            type="button"
-            onClick={() => setCartOpen(true)}
-            className="w-full rounded-xl px-4 py-3 flex items-center justify-between font-semibold text-sm shadow-lg cursor-pointer"
-            style={{
-              backgroundColor: 'var(--color-charcoal)',
-              color: 'var(--color-charcoal-ink)',
-              border: '1px solid var(--color-charcoal-border)',
-            }}
-          >
-            <span className="flex items-center gap-2">
-              <ShoppingCart className="h-4 w-4" style={{ color: 'var(--color-accent)' }} />
-              {totalCartCount} item(s) in cart
-            </span>
-            <span className="font-mono-num px-2.5 py-1 rounded-lg text-xs font-bold" style={{ backgroundColor: 'var(--color-accent)', color: 'var(--color-accent-ink)' }}>
-              View Cart · {formatINR(cartSummary.total)}
-            </span>
-          </button>
-        </div>
-      )}
-
-      {/* Cart & Checkout Modal */}
-      <Modal open={cartOpen} onClose={() => setCartOpen(false)} title={t('shop.yourCart')} size="md">
-        {cart.length === 0 ? (
-          <p className="py-8 text-center text-sm" style={{ color: 'var(--color-ink-muted)' }}>{t('shop.emptyCart')}</p>
-        ) : (
-          <form onSubmit={handlePlaceOrder} className="space-y-4 text-sm">
-            {fulfillmentType === 'DELIVERY' && (
-              <div
-                className="rounded-lg p-2.5 text-xs border"
-                style={{
-                  backgroundColor: cartSummary.remainingForFreeDelivery === 0 ? 'var(--color-success-soft)' : 'var(--color-accent-soft)',
-                  borderColor: 'var(--color-border)',
-                }}
-              >
-                {cartSummary.remainingForFreeDelivery === 0 ? (
-                  <span className="font-semibold" style={{ color: 'var(--color-success)' }}>
-                    {lang === 'ta'
-                      ? `${formatINR(freeThreshold)}-க்கு மேல் இலவச ஹோம் டெலிவரி தகுதி பெற்றுள்ளீர்கள்!`
-                      : `Free home delivery unlocked for orders above ${formatINR(freeThreshold)}!`}
-                  </span>
-                ) : (
-                  <span>
-                    {lang === 'ta' ? 'இலவச டெலிவரிக்கு மேலும் ' : 'Add '}
-                    <strong className="font-mono-num">{formatINR(cartSummary.remainingForFreeDelivery)}</strong>
-                    {lang === 'ta' ? ' சேர்க்கவும்.' : ' more for free home delivery.'}
-                  </span>
-                )}
-              </div>
-            )}
-
-            <div className="divide-y border rounded-lg max-h-56 overflow-y-auto" style={{ borderColor: 'var(--color-border)' }}>
-              {cart.map(({ product, quantity }) => (
-                <div key={product.id} className="p-2.5 flex items-center justify-between gap-2.5 text-xs">
-                  <img
-                    src={getProductImageUrl(product)}
-                    alt={productName(product)}
-                    className="w-11 h-11 rounded-lg object-cover border shrink-0"
-                    style={{ borderColor: 'var(--color-border)' }}
-                  />
-                  <div className="min-w-0 flex-1">
-                    <div className="font-semibold truncate">{productName(product)}</div>
-                    <div className="font-mono-num" style={{ color: 'var(--color-ink-muted)' }}>{formatINR(product.sellingPrice)} each</div>
-                  </div>
-                  <div className="flex items-center gap-1">
-                    <button type="button" onClick={() => updateQty(product.id, quantity - 1)} className="p-1 border rounded cursor-pointer"><Minus className="h-3 w-3" /></button>
-                    <span className="w-6 text-center font-mono-num">{quantity}</span>
-                    <button type="button" onClick={() => updateQty(product.id, quantity + 1)} className="p-1 border rounded cursor-pointer"><Plus className="h-3 w-3" /></button>
-                  </div>
-                </div>
-              ))}
-            </div>
-
-            <div className="grid grid-cols-2 gap-2">
-              <button
-                type="button"
-                onClick={() => setFulfillmentType('DELIVERY')}
-                className="flex items-center justify-center gap-2 rounded-lg border p-2.5 text-xs font-semibold cursor-pointer"
-                style={{
-                  backgroundColor: fulfillmentType === 'DELIVERY' ? 'var(--color-active-bg)' : 'transparent',
-                  color: fulfillmentType === 'DELIVERY' ? 'var(--color-active-fg)' : 'var(--color-ink)',
-                  borderColor: fulfillmentType === 'DELIVERY' ? 'var(--color-active-border)' : 'var(--color-border)',
-                }}
-              >
-                <Truck className="h-4 w-4" /> {t('shop.delivery')}
-              </button>
-              <button
-                type="button"
-                onClick={() => setFulfillmentType('PICKUP')}
-                className="flex items-center justify-center gap-2 rounded-lg border p-2.5 text-xs font-semibold cursor-pointer"
-                style={{
-                  backgroundColor: fulfillmentType === 'PICKUP' ? 'var(--color-active-bg)' : 'transparent',
-                  color: fulfillmentType === 'PICKUP' ? 'var(--color-active-fg)' : 'var(--color-ink)',
-                  borderColor: fulfillmentType === 'PICKUP' ? 'var(--color-active-border)' : 'var(--color-border)',
-                }}
-              >
-                <Store className="h-4 w-4" /> {t('shop.pickup')}
-              </button>
-            </div>
-
-            {fulfillmentType === 'DELIVERY' && (
-              customer?.addresses?.length > 0 ? (
-                <div>
-                  <label className="block text-xs font-medium mb-1">
-                    {lang === 'ta' ? 'டெலிவரி முகவரி' : 'Delivery Address'}
-                  </label>
-                  <select
-                    value={addressId}
-                    onChange={(e) => setAddressId(e.target.value)}
-                    className="w-full rounded-lg border px-3 py-2 text-xs"
-                    style={{ borderColor: 'var(--color-border-strong)', backgroundColor: 'var(--color-surface)' }}
-                  >
-                    {customer.addresses.map((a) => (
-                      <option key={a.id} value={a.id}>{a.label}: {a.line1}, {a.city} - {a.pincode}</option>
-                    ))}
-                    <option value="">{lang === 'ta' ? '+ புதிய முகவரி சேர்' : '+ Enter new address'}</option>
-                  </select>
-                </div>
-              ) : null
-            )}
-
-            {fulfillmentType === 'DELIVERY' && !addressId && (
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 text-xs">
-                <input required placeholder={lang === 'ta' ? 'தெரு / வீட்டு எண்' : 'Street / Door No.'} value={newAddress.line1} onChange={(e) => setNewAddress((a) => ({ ...a, line1: e.target.value }))} className="sm:col-span-2 rounded-lg border px-2.5 py-2" style={{ borderColor: 'var(--color-border-strong)' }} />
-                <input required placeholder={lang === 'ta' ? 'அஞ்சல் குறியீடு' : 'Pincode'} value={newAddress.pincode} onChange={(e) => setNewAddress((a) => ({ ...a, pincode: e.target.value }))} className="rounded-lg border px-2.5 py-2 font-mono-num" style={{ borderColor: 'var(--color-border-strong)' }} />
-              </div>
-            )}
-
-            <div>
-              <label className="block text-xs font-medium mb-1">
-                {lang === 'ta' ? 'கட்டண முறை' : 'Payment Option'}
-              </label>
-              <select
-                value={paymentMethod}
-                onChange={(e) => setPaymentMethod(e.target.value)}
-                className="w-full rounded-lg border px-3 py-2 text-xs"
-                style={{ borderColor: 'var(--color-border-strong)', backgroundColor: 'var(--color-surface)' }}
-              >
-                <option value="COD">{t('shop.cod')}</option>
-                <option value="PAY_AT_STORE">{t('shop.payAtStore')}</option>
-              </select>
-            </div>
-
-            <div className="erp-card-subtle p-3 space-y-1 text-xs">
-              <div className="flex justify-between"><span>{t('billing.subtotal')}</span><span className="font-mono-num">{formatINR(cartSummary.subtotal)}</span></div>
-              <div className="flex justify-between"><span>{t('billing.gstTax')}</span><span className="font-mono-num">{formatINR(cartSummary.tax)}</span></div>
-              <div className="flex justify-between"><span>{lang === 'ta' ? 'டெலிவரி கட்டணம்' : 'Delivery Fee'}</span><span className="font-mono-num">{formatINR(cartSummary.fee)}</span></div>
-              <div className="flex justify-between font-bold text-sm pt-1 border-t" style={{ borderColor: 'var(--color-border)' }}>
-                <span>{t('common.total')}</span><span className="font-mono-num">{formatINR(cartSummary.total)}</span>
-              </div>
-            </div>
-
-            <Button type="submit" className="w-full" loading={placingOrder}>
-              {customer
-                ? `${t('shop.placeOrder')} · ${formatINR(cartSummary.total)}`
-                : lang === 'ta'
-                ? 'உள்நுழைந்து ஆர்டர் செய்'
-                : 'Sign In & Place Order'}
-            </Button>
-          </form>
-        )}
-      </Modal>
-
-      {/* Customer Auth Modal */}
-      <Modal
-        open={authModalOpen}
-        onClose={() => setAuthModalOpen(false)}
-        title={
-          authMode === 'login'
-            ? lang === 'ta' ? 'வாடிக்கையாளர் உள்நுழைவு' : 'Customer Sign In'
-            : lang === 'ta' ? 'புதிய வாடிக்கையாளர் பதிவு' : 'Customer Registration'
-        }
-        size="sm"
-      >
-        <form onSubmit={handleAuth} autoComplete="off" className="space-y-3 text-sm">
-          {authMode === 'register' && (
-            <div>
-              <label className="block text-xs font-medium mb-1">{lang === 'ta' ? 'முழு பெயர் *' : 'Full Name *'}</label>
-              <input required autoComplete="off" value={authForm.fullName} onChange={(e) => setAuthForm((f) => ({ ...f, fullName: e.target.value }))} className="w-full rounded-lg border px-3 py-2" style={{ borderColor: 'var(--color-border-strong)' }} />
-            </div>
-          )}
-          <div>
-            <label className="block text-xs font-medium mb-1">{lang === 'ta' ? 'தொலைபேசி எண் *' : 'Phone Number *'}</label>
-            <input required autoComplete="off" value={authForm.phone} onChange={(e) => setAuthForm((f) => ({ ...f, phone: e.target.value }))} className="w-full rounded-lg border px-3 py-2 font-mono-num" style={{ borderColor: 'var(--color-border-strong)' }} />
-          </div>
-          <div>
-            <label className="block text-xs font-medium mb-1">{lang === 'ta' ? 'கடவுச்சொல் *' : 'Password *'}</label>
-            <input type="password" required autoComplete="new-password" value={authForm.password} onChange={(e) => setAuthForm((f) => ({ ...f, password: e.target.value }))} className="w-full rounded-lg border px-3 py-2" style={{ borderColor: 'var(--color-border-strong)' }} />
-          </div>
-          <Button type="submit" className="w-full">
-            {authMode === 'login'
-              ? t('shop.signIn')
-              : lang === 'ta' ? 'கணக்கு உருவாக்கு' : 'Create Account'}
-          </Button>
-          <button
-            type="button"
-            onClick={() => {
-              setAuthMode((m) => (m === 'login' ? 'register' : 'login'));
-              setAuthForm({ fullName: '', phone: '', email: '', password: '' });
-            }}
-            className="w-full text-xs text-center hover:underline cursor-pointer font-semibold"
-            style={{ color: 'var(--color-accent-text)' }}
-          >
-            {authMode === 'login'
-              ? lang === 'ta' ? 'புதிய வாடிக்கையாளரா? இங்கே பதிவு செய்க' : 'New customer? Register here'
-              : lang === 'ta' ? 'ஏற்கனவே கணக்கு உள்ளதா? உள்நுழைக' : 'Already registered? Sign in'}
-          </button>
-        </form>
-      </Modal>
-
-      {/* Customer Order Tracking Modal */}
-      <Modal open={ordersOpen} onClose={() => setOrdersOpen(false)} title={t('shop.myOrders')} size="lg">
-        {customer?.loyaltyAccount && (
-          <div
-            className="mb-3 rounded-xl border p-3 text-xs flex items-center justify-between gap-2"
-            style={{ backgroundColor: 'var(--color-surface-subtle)', borderColor: 'var(--color-border)' }}
-          >
-            <span>
-              {customer.fullName} · <Badge tone="accent">{customer.loyaltyAccount.tier}</Badge>
-            </span>
-            <span className="font-mono-num font-bold">
-              {customer.loyaltyAccount.pointsBalance} {lang === 'ta' ? 'புள்ளிகள்' : 'Loyalty Pts'}
-            </span>
-          </div>
-        )}
-        {myOrders.length === 0 ? (
-          <p className="py-6 text-center text-sm" style={{ color: 'var(--color-ink-muted)' }}>
-            {lang === 'ta' ? 'இதுவரை ஆர்டர்கள் இல்லை.' : 'No orders placed yet.'}
-          </p>
-        ) : (
-          <div className="space-y-3 text-xs">
-            {myOrders.map((o) => (
-              <div key={o.id} className="border rounded-xl p-3.5 space-y-2" style={{ borderColor: 'var(--color-border)' }}>
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <span className="font-mono-num font-bold text-sm">{o.orderNumber}</span>
-                  <Badge tone={o.status === 'DELIVERED' ? 'success' : o.status === 'CANCELLED' ? 'danger' : 'info'}>{o.status}</Badge>
-                </div>
-                <div style={{ color: 'var(--color-ink-muted)' }}>
-                  {formatDateTimeIN(o.createdAt)} · {o.fulfillmentType} · {o.paymentMethod}
-                </div>
-                <div className="flex justify-between font-medium pt-1 border-t" style={{ borderColor: 'var(--color-border)' }}>
-                  <span>{o.items.map((i) => `${productName(i.product)} ×${Number(i.quantity)}`).join(', ')}</span>
-                  <span className="font-mono-num font-bold">{formatINR(o.totalAmount)}</span>
-                </div>
-              </div>
             ))}
           </div>
         )}
-      </Modal>
-    </div>
+      </div>
+    </main>
   );
 }

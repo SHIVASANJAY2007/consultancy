@@ -8,6 +8,7 @@ const { deductStockFefo } = require('./inventoryService');
 const { determineLoyaltyTier } = require('./customerService');
 const { createNotification } = require('./notificationService');
 const { createAuditLog } = require('./auditService');
+const { createOrGetSessionForSale } = require('./pickingService');
 const { parsePagination, buildPaginationMeta } = require('../utils/pagination');
 const { roundMoney } = require('../utils/formatters');
 
@@ -577,6 +578,7 @@ async function updateOrderStatus(orderId, payload, userId, ipAddress) {
       }
 
       linkedSaleId = sale.id;
+      await createOrGetSessionForSale(sale.id, userId, tx);
 
       await createNotification(
         {

@@ -1,65 +1,65 @@
 @import "tailwindcss";
 
 @theme {
-  /* Neutrals — Primary Color 1: White */
-  --color-bg: #FFFFFF;
-  --color-storefront-bg: #FFFFFF;
-  --color-surface: #FFFFFF;
-  --color-surface-subtle: #F5F5F5;
-  --color-surface-hover: #EEEEEE;
-  --color-image-well: #F5F5F5;
+  /* 60-30-10 Palette: 60% Linen (#F1ECE3), 30% Navy (#14213D), 10% Amber (#FFB020) */
+  --color-bg: #F1ECE3;
+  --color-storefront-bg: #F1ECE3;
+  --color-surface: #FAF7F2;
+  --color-surface-subtle: #E6DFD2;
+  --color-surface-hover: #DDD4C4;
+  --color-image-well: #ECE6DA;
 
-  /* Primary Color 2: Black (#171717) */
-  --color-ink: #171717;
-  --color-ink-muted: #595959;
-  --color-border: #E5E5E5;
-  --color-border-strong: #CCCCCC;
+  /* 30% Navy (#14213D) Ink & Warm Linen Borders */
+  --color-ink: #14213D;
+  --color-ink-muted: #46536E;
+  --color-border: #D8D0C1;
+  --color-border-strong: #BEB4A2;
 
-  /* Brand Dark Panel / Charcoal Surfaces (remains dark in both modes) */
-  --color-charcoal: #171717;
-  --color-charcoal-subtle: #242428;
-  --color-charcoal-ink: #FFFFFF;
-  --color-charcoal-muted: #B8B8C2;
-  --color-charcoal-border: #2D2D34;
+  /* Navy Dark Panel (#14213D) */
+  --color-charcoal: #14213D;
+  --color-charcoal-subtle: #0E172B;
+  --color-charcoal-ink: #F1ECE3;
+  --color-charcoal-muted: #B8C2D4;
+  --color-charcoal-border: #253860;
 
-  /* Active Pill / Selected Segment Control Tokens */
-  --color-active-bg: #171717;
-  --color-active-fg: #FFF21A;
-  --color-active-ink: #FFFFFF;
-  --color-active-border: #171717;
+  /* Active Pill / Selected Segment Control Tokens — Navy (#14213D) & Linen (#F1ECE3) */
+  --color-active-bg: #14213D;
+  --color-active-fg: #F1ECE3;
+  --color-active-ink: #F1ECE3;
+  --color-active-border: #14213D;
 
   /* Inverse Contrast Control Tokens (Button dark / Badge dark) */
-  --color-btn-dark-bg: #171717;
-  --color-btn-dark-fg: #FFFFFF;
-  --color-btn-dark-border: #171717;
+  --color-btn-dark-bg: #14213D;
+  --color-btn-dark-fg: #F1ECE3;
+  --color-btn-dark-border: #14213D;
 
-  /* Secondary Color: LEMON (#FFF21A) */
-  --color-accent: #FFF21A;
-  --color-accent-hover: #E6D917;
-  --color-accent-soft: #FFFBE0;
-  --color-accent-ink: #171717;
-  --color-accent-text: #7A7200;
+  /* 10% Accent — Amber (#FFB020) paired with Navy (#14213D) Ink */
+  --color-accent: #FFB020;
+  --color-accent-hover: #E89C10;
+  --color-accent-soft: #FFF3D6;
+  --color-accent-ink: #14213D;
+  --color-accent-text: #B46E00;
 
-  /* Tertiary Color: Electric Lavender (#A66BFF) */
-  --color-tertiary: #A66BFF;
-  --color-tertiary-soft: #F0E6FF;
+  /* Tertiary Harmonized Navy-Slate */
+  --color-tertiary: #2C467A;
+  --color-tertiary-soft: #E8EDF5;
 
   /* Semantic Status Tokens */
-  --color-success: #1E5C3A;
-  --color-success-soft: #EAF5EE;
-  --color-warning: #9A4A00;
-  --color-warning-soft: #FEF2E4;
+  --color-success: #1B5E3A;
+  --color-success-soft: #E8F5ED;
+  --color-warning: #B46E00;
+  --color-warning-soft: #FFF3D6;
   --color-danger: #A32624;
   --color-danger-solid: #A32624;
   --color-danger-soft: #FCECEC;
-  --color-info: #1A3C6E;
-  --color-info-soft: #ECF2FA;
+  --color-info: #14213D;
+  --color-info-soft: #E8EDF5;
 
   /* Payment Accents */
-  --color-cash: #2B7A3B;
-  --color-upi: #0D9488;
-  --color-card: #1A3C6E;
-  --color-credit: #9A4A00;
+  --color-cash: #1B5E3A;
+  --color-upi: #0D7B74;
+  --color-card: #14213D;
+  --color-credit: #B46E00;
 
   /* Typography */
   --font-display: 'Bricolage Grotesque', 'Plus Jakarta Sans', 'Noto Sans Tamil', system-ui, -apple-system, sans-serif;
@@ -76,9 +76,9 @@
   --text-3xl: 2.441rem;
 
   /* Elevation Levels */
-  --shadow-1: 0 1px 2px rgba(11, 11, 13, 0.04), 0 1px 3px rgba(11, 11, 13, 0.03);
-  --shadow-2: 0 4px 12px rgba(11, 11, 13, 0.06), 0 2px 4px rgba(11, 11, 13, 0.04);
-  --shadow-3: 0 16px 36px rgba(11, 11, 13, 0.14);
+  --shadow-1: 0 1px 2px rgba(32, 56, 80, 0.06), 0 1px 3px rgba(32, 56, 80, 0.05);
+  --shadow-2: 0 4px 12px rgba(32, 56, 80, 0.1), 0 2px 4px rgba(32, 56, 80, 0.06);
+  --shadow-3: 0 16px 36px rgba(32, 56, 80, 0.18);
 }
 
 :root {
@@ -187,6 +187,62 @@ textarea:focus-visible {
   animation: pos-flash 360ms cubic-bezier(0.32, 0.72, 0, 1);
 }
 
+@keyframes infinity-flow {
+  0% {
+    stroke-dashoffset: 0;
+    stroke-dasharray: 34 66;
+  }
+  50% {
+    stroke-dashoffset: -50;
+    stroke-dasharray: 54 46;
+  }
+  100% {
+    stroke-dashoffset: -100;
+    stroke-dasharray: 34 66;
+  }
+}
+
+@keyframes infinity-morph {
+  0%,
+  100% {
+    transform: scale(1, 1);
+  }
+  50% {
+    transform: scale(1.05, 0.94);
+  }
+}
+
+@keyframes loading-dot-pulse {
+  0%,
+  80%,
+  100% {
+    opacity: 0.25;
+    transform: translateY(0);
+  }
+  40% {
+    opacity: 1;
+    transform: translateY(-2px);
+  }
+}
+
+.animate-infinity-flow {
+  animation: infinity-flow 1.9s cubic-bezier(0.45, 0.05, 0.55, 0.95) infinite;
+}
+
+.animate-infinity-flow-reverse {
+  animation: infinity-flow 2.5s cubic-bezier(0.45, 0.05, 0.55, 0.95) infinite reverse;
+}
+
+.animate-infinity-morph {
+  transform-origin: center;
+  animation: infinity-morph 2.4s ease-in-out infinite;
+}
+
+.animate-loading-dot {
+  display: inline-block;
+  animation: loading-dot-pulse 1.4s ease-in-out infinite;
+}
+
 @media print {
   .no-print {
     display: none !important;
@@ -220,59 +276,89 @@ textarea:focus-visible {
 .dark {
   color-scheme: dark;
 
-  --color-bg: #141416;
-  --color-storefront-bg: #141416;
-  --color-surface: #1F1F23;
-  --color-surface-subtle: #28282D;
-  --color-surface-hover: #323238;
-  --color-image-well: #28282D;
+  /* Warm Obsidian Charcoal Dark Mode paired with Linen (#F1ECE3) & Amber (#FFB020) */
+  --color-bg: #121212;
+  --color-storefront-bg: #121212;
+  --color-surface: #1C1C1F;
+  --color-surface-subtle: #26262A;
+  --color-surface-hover: #303036;
+  --color-image-well: #26262A;
 
-  --color-ink: #F4F4F5;
-  --color-ink-muted: #A1A1AA;
-  --color-border: #32323A;
-  --color-border-strong: #4A4A55;
+  --color-ink: #F1ECE3;
+  --color-ink-muted: #A6A39B;
+  --color-border: #2E2E33;
+  --color-border-strong: #424249;
 
-  --color-charcoal: #0D0D0F;
-  --color-charcoal-subtle: #1B1B1F;
-  --color-charcoal-ink: #F4F4F5;
-  --color-charcoal-muted: #A1A1AA;
-  --color-charcoal-border: #2E2E36;
+  --color-charcoal: #0B0B0D;
+  --color-charcoal-subtle: #161619;
+  --color-charcoal-ink: #F1ECE3;
+  --color-charcoal-muted: #A6A39B;
+  --color-charcoal-border: #2A2A30;
 
-  --color-active-bg: #FFF21A;
-  --color-active-fg: #171717;
-  --color-active-ink: #171717;
-  --color-active-border: #FFF21A;
+  --color-active-bg: #FFB020;
+  --color-active-fg: #121212;
+  --color-active-ink: #121212;
+  --color-active-border: #FFB020;
 
-  --color-btn-dark-bg: #F4F4F5;
-  --color-btn-dark-fg: #171717;
-  --color-btn-dark-border: #F4F4F5;
+  --color-btn-dark-bg: #F1ECE3;
+  --color-btn-dark-fg: #121212;
+  --color-btn-dark-border: #F1ECE3;
 
-  --color-accent: #FFF21A;
-  --color-accent-hover: #E6D917;
-  --color-accent-soft: #332E00;
-  --color-accent-ink: #171717;
-  --color-accent-text: #FFF21A;
+  --color-accent: #FFB020;
+  --color-accent-hover: #FFC14D;
+  --color-accent-soft: #2D2514;
+  --color-accent-ink: #121212;
+  --color-accent-text: #FFB020;
 
-  --color-tertiary: #B785FF;
-  --color-tertiary-soft: #2A1F40;
+  --color-tertiary: #D4CFC4;
+  --color-tertiary-soft: #26262A;
 
-  /* Dark-Mode Semantic Status Tokens (high contrast on dark surfaces) */
+  /* Dark-Mode Semantic Status Tokens (high contrast on #1C1C1F Charcoal surfaces) */
   --color-success: #4ADE80;
-  --color-success-soft: #11291D;
-  --color-warning: #FBBF24;
-  --color-warning-soft: #2E2109;
+  --color-success-soft: #162E22;
+  --color-warning: #FFB020;
+  --color-warning-soft: #2D2514;
   --color-danger: #F87171;
   --color-danger-solid: #DC2626;
-  --color-danger-soft: #2F1517;
-  --color-info: #60A5FA;
-  --color-info-soft: #13233A;
+  --color-danger-soft: #331B1E;
+  --color-info: #E5DFD3;
+  --color-info-soft: #26262A;
 
   --color-cash: #4ADE80;
   --color-upi: #2DD4BF;
-  --color-card: #60A5FA;
-  --color-credit: #FBBF24;
+  --color-card: #F1ECE3;
+  --color-credit: #FFB020;
 
-  --shadow-1: 0 1px 2px rgba(0, 0, 0, 0.35), 0 1px 3px rgba(0, 0, 0, 0.25);
-  --shadow-2: 0 4px 12px rgba(0, 0, 0, 0.45), 0 2px 4px rgba(0, 0, 0, 0.3);
-  --shadow-3: 0 16px 36px rgba(0, 0, 0, 0.65);
+  --shadow-1: 0 1px 2px rgba(0, 0, 0, 0.5), 0 1px 3px rgba(0, 0, 0, 0.4);
+  --shadow-2: 0 4px 12px rgba(0, 0, 0, 0.6), 0 2px 4px rgba(0, 0, 0, 0.45);
+  --shadow-3: 0 16px 36px rgba(0, 0, 0, 0.8);
+}
+
+/* Glassy Login Form v3 — Dark frosted chamfered glassmorphism */
+.glassy-login-bg {
+  background:
+    radial-gradient(circle at 22% 24%, rgba(56, 189, 248, 0.22), transparent 46%),
+    radial-gradient(circle at 78% 76%, rgba(255, 176, 32, 0.16), transparent 44%),
+    linear-gradient(135deg, #060911 0%, #0D1628 52%, #070B13 100%);
+}
+
+.glassy-chamfer-card {
+  position: relative;
+  background: linear-gradient(145deg, rgba(22, 32, 50, 0.74), rgba(10, 15, 26, 0.86));
+  backdrop-filter: blur(22px);
+  -webkit-backdrop-filter: blur(22px);
+  border: 1px solid rgba(148, 197, 255, 0.26);
+  clip-path: polygon(26px 0%, 100% 0%, 100% calc(100% - 26px), calc(100% - 26px) 100%, 0% 100%, 0% 26px);
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.65), inset 0 1px 0 rgba(255, 255, 255, 0.18);
+  color: #F8FAFC;
+}
+
+.glassy-chamfer-card input:not([type="checkbox"]):not([type="radio"]) {
+  background-color: rgba(255, 255, 255, 0.07) !important;
+  color: #F8FAFC !important;
+  border-color: rgba(148, 197, 255, 0.28) !important;
+}
+
+.glassy-chamfer-card input::placeholder {
+  color: rgba(203, 213, 225, 0.55) !important;
 }

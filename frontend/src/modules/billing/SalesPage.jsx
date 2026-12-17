@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
-import { useSearchParams } from 'react-router-dom';
-import { Eye, FileDown, RotateCcw, Ban, Printer } from 'lucide-react';
+import { useSearchParams, useNavigate } from 'react-router-dom';
+import { Eye, FileDown, RotateCcw, Ban, Printer, Mic } from 'lucide-react';
 import { api, getErrorMessage } from '../../services/api';
 import { useToast } from '../../contexts/ToastContext';
 import { useAuth } from '../../contexts/AuthContext';
@@ -18,6 +18,7 @@ export function SalesPage({ embedded = false }) {
   const { hasPermission } = useAuth();
   const { t, productName } = useLanguage();
   const [searchParams] = useSearchParams();
+  const navigate = useNavigate();
 
   const [sales, setSales] = useState([]);
   const [meta, setMeta] = useState(null);
@@ -182,6 +183,11 @@ export function SalesPage({ embedded = false }) {
           <Button variant="ghost" size="sm" onClick={() => openDetail(r.id)} title="View Invoice">
             <Eye className="h-3.5 w-3.5" />
           </Button>
+          {r.status !== 'CANCELLED' && (
+            <Button variant="ghost" size="sm" onClick={() => navigate(`/picking/${r.id}`)} title="SMS Voice Picking">
+              <Mic className="h-3.5 w-3.5" />
+            </Button>
+          )}
           <Button variant="ghost" size="sm" onClick={() => downloadPdf(r)} title="Download PDF">
             <FileDown className="h-3.5 w-3.5" />
           </Button>
@@ -299,7 +305,20 @@ export function SalesPage({ embedded = false }) {
               </table>
             </div>
             <div className="flex justify-between items-center pt-2">
-              <div className="space-x-2">
+              <div className="flex flex-wrap gap-2">
+                {detail.status !== 'CANCELLED' && (
+                  <Button
+                    variant="secondary"
+                    size="sm"
+                    onClick={() => {
+                      const sid = detail.id;
+                      setDetail(null);
+                      navigate(`/picking/${sid}`);
+                    }}
+                  >
+                    <Mic className="h-3.5 w-3.5" /> SMS Voice Picking
+                  </Button>
+                )}
                 <Button variant="secondary" size="sm" onClick={() => window.print()}><Printer className="h-3.5 w-3.5" /> Print</Button>
                 <Button size="sm" onClick={() => downloadPdf(detail)}><FileDown className="h-3.5 w-3.5" /> PDF</Button>
               </div>

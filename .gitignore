@@ -20,6 +20,8 @@ dist/
 frontend/dist/
 build/
 coverage/
+__pycache__/
+*.pyc
 
 # Logs & OS files
 *.log

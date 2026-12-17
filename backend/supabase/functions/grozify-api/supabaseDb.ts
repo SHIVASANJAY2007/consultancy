@@ -42,7 +42,7 @@ export const TABLE_ORDER: TableSpec[] = [
     table: 'products',
     cols: [
       'id', 'name', 'sku', 'barcode', 'categoryId', 'brandId', 'unitId', 'description',
-      'purchasePrice', 'sellingPrice', 'mrp', 'taxRate', 'hsnCode', 'minStockLevel',
+      'purchasePrice', 'sellingPrice', 'mrp', 'taxRate', 'hsnCode', 'position', 'minStockLevel',
       'imageUrl', 'trackExpiry', 'isActive', 'isDemo', 'createdAt', 'inventoryTransactions',
     ],
   },
@@ -84,6 +84,14 @@ export const TABLE_ORDER: TableSpec[] = [
     ],
   },
   {
+    dbKey: 'pickingSessions',
+    table: 'picking_sessions',
+    cols: [
+      'id', 'saleId', 'invoiceNumber', 'status', 'currentIndex', 'language',
+      'items', 'transcript', 'startedById', 'startedAt', 'completedAt', 'updatedAt', 'isDemo',
+    ],
+  },
+  {
     dbKey: 'onlineOrders',
     table: 'online_orders',
     cols: [
@@ -115,7 +123,7 @@ export const UNPACKED_ARRAY_KEYS = [
   'suppliers', 'supplierProducts', 'products', 'batches', 'inventoryTransactions',
   'customers', 'addresses', 'loyaltyAccounts', 'loyaltyTransactions',
   'purchaseOrders', 'goodsReceipts', 'supplierPayments',
-  'sales', 'customerLedger', 'onlineOrders', 'expenses', 'notifications', 'auditLogs',
+  'sales', 'pickingSessions', 'customerLedger', 'onlineOrders', 'expenses', 'notifications', 'auditLogs',
 ];
 
 function groupBy<T>(rows: T[], getKey: (row: T) => number): Map<number, T[]> {
@@ -211,6 +219,7 @@ function packDbToConsolidated(rawDb: Record<string, any>): Record<string, any> {
       ledger: ledgerByCustomer.get(Number(c.id)) || [],
     })),
     sales: rawDb.sales || [],
+    pickingSessions: rawDb.pickingSessions || [],
     onlineOrders: rawDb.onlineOrders || [],
     expenses: rawDb.expenses || [],
     activityLogs,

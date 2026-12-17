@@ -77,6 +77,25 @@ function startService(name, dirName) {
   procs.push(child);
 }
 
+function startVoiceAiIfAvailable() {
+  const voiceDir = path.join(root, 'voice-ai');
+  const venvPy = process.platform === 'win32'
+    ? path.join(voiceDir, '.venv', 'Scripts', 'python.exe')
+    : path.join(voiceDir, '.venv', 'bin', 'python');
+  if (!fs.existsSync(venvPy)) return;
+  console.log('[GROZIFY] Starting SMS Voice AI Service (http://127.0.0.1:8001)...');
+  const child = spawn(venvPy, ['-m', 'uvicorn', 'main:app', '--host', '127.0.0.1', '--port', '8001'], {
+    cwd: voiceDir,
+    stdio: 'inherit',
+  });
+  child.on('exit', (code) => {
+    if (!shuttingDown && code && code !== 0) {
+      console.error(`[GROZIFY] Voice AI exited with code ${code}`);
+    }
+  });
+  procs.push(child);
+}
+
 function shutdown() {
   if (shuttingDown) return;
   shuttingDown = true;
@@ -109,4 +128,5 @@ if (shouldStartLocalBackend) {
   console.log('[GROZIFY] Starting GROZIFY ERP (http://localhost:5173) & Storefront (http://localhost:5173/shop)...');
 }
 
+startVoiceAiIfAvailable();
 startService('Frontend', 'frontend');

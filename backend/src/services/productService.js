@@ -59,6 +59,7 @@ async function listProducts(query = {}) {
       { name: { contains: query.search, mode: 'insensitive' } },
       { sku: { contains: query.search, mode: 'insensitive' } },
       { barcode: { contains: query.search, mode: 'insensitive' } },
+      { position: { contains: query.search, mode: 'insensitive' } },
     ];
   }
   if (query.categoryId) where.categoryId = Number(query.categoryId);
@@ -228,6 +229,7 @@ async function createProduct(data, userId, ipAddress) {
         mrp: data.mrp,
         taxRate: data.taxRate ?? 0,
         hsnCode: data.hsnCode || null,
+        position: data.position || null,
         minStockLevel: data.minStockLevel ?? 10,
         imageUrl: data.imageUrl || null,
         trackExpiry: data.trackExpiry ?? true,
@@ -578,6 +580,8 @@ async function importProductsCsv(csvText, userId, ipAddress) {
       const taxRate = Number(row.taxRate || row.gst || 0);
       const minStockLevel = Number(row.minStockLevel || row.min_stock || 10);
       const barcode = row.barcode || row.Barcode || null;
+      const positionRaw = row.position || row.Position || '';
+      const position = String(positionRaw).trim() || null;
 
       if (sellingPrice <= 0 || sellingPrice > mrp) {
         throw new Error('Invalid sellingPrice/mrp');
@@ -597,6 +601,7 @@ async function importProductsCsv(csvText, userId, ipAddress) {
           sellingPrice,
           mrp,
           taxRate,
+          position,
           minStockLevel,
         },
       });
@@ -635,6 +640,7 @@ async function exportProductsCsv() {
     'sellingPrice',
     'mrp',
     'taxRate',
+    'position',
     'minStockLevel',
     'availableStock',
     'isActive',
@@ -654,6 +660,7 @@ async function exportProductsCsv() {
       Number(p.sellingPrice),
       Number(p.mrp),
       Number(p.taxRate),
+      `"${String(p.position || '').replace(/"/g, '""')}"`,
       Number(p.minStockLevel),
       stock.availableStock,
       p.isActive,

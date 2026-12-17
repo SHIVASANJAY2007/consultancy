@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Truck, CheckCircle2, XCircle, Eye, FileDown, Printer, ReceiptText } from 'lucide-react';
+import { Truck, CheckCircle2, XCircle, Eye, FileDown, Printer, ReceiptText, Mic } from 'lucide-react';
 import { api, getErrorMessage } from '../../services/api';
 import { useToast } from '../../contexts/ToastContext';
 import { useAuth } from '../../contexts/AuthContext';
@@ -11,6 +11,7 @@ import { Button } from '../../components/ui/Button';
 import { Badge } from '../../components/ui/Badge';
 import { DataTable } from '../../components/ui/DataTable';
 import { Modal } from '../../components/ui/Modal';
+import { SmsPickingPanel } from './SmsPickingPanel';
 
 const ORDER_TONE = {
   PENDING: 'warning',
@@ -33,6 +34,7 @@ export function OnlineOrdersPage({ embedded = false }) {
   const [selected, setSelected] = useState(null);
   const [deliveryForm, setDeliveryForm] = useState({ deliveryPersonName: '', deliveryPersonPhone: '' });
   const [updating, setUpdating] = useState(false);
+  const [pickingSession, setPickingSession] = useState(null);
 
   const loadOrders = async () => {
     setLoading(true);
@@ -50,13 +52,28 @@ export function OnlineOrdersPage({ embedded = false }) {
     loadOrders();
   }, [statusFilter]);
 
+  const startPickingForSale = async (saleId) => {
+    if (!saleId) return;
+    try {
+      const res = await api.post(`/picking/sessions/from-sale/${saleId}`);
+      setPickingSession(res.data.data);
+    } catch (err) {
+      toast.error(getErrorMessage(err));
+    }
+  };
+
   const changeStatus = async (orderId, status, extra = {}) => {
     setUpdating(true);
+    const hadSale = Boolean(selected?.saleId || selected?.sale?.id);
     try {
       const res = await api.patch(`/online-orders/${orderId}/status`, { status, ...extra });
       toast.success(`Order updated to ${status}`);
       setSelected(res.data.data);
       loadOrders();
+      const newSaleId = res.data.data?.saleId || res.data.data?.sale?.id;
+      if (!hadSale && newSaleId) {
+        await startPickingForSale(newSaleId);
+      }
     } catch (err) {
       toast.error(getErrorMessage(err));
     } finally {
@@ -235,7 +252,10 @@ export function OnlineOrdersPage({ embedded = false }) {
                 <div>
                   Invoice Generated: <strong className="font-mono-num">{selected.sale.invoiceNumber}</strong> (Stock Deducted)
                 </div>
-                <div className="flex gap-2">
+                <div className="flex flex-wrap gap-2">
+                  <Button variant="secondary" size="sm" onClick={() => startPickingForSale(selected.sale.id)}>
+                    <Mic className="h-3.5 w-3.5" /> SMS Voice Picking
+                  </Button>
                   <Button variant="secondary" size="sm" onClick={() => window.print()}>
                     <Printer className="h-3.5 w-3.5" /> {t('billing.printBill')}
                   </Button>
@@ -289,6 +309,20 @@ export function OnlineOrdersPage({ embedded = false }) {
               </div>
             )}
           </div>
+        )}
+      </Modal>
+
+      <Modal
+        open={Boolean(pickingSession)}
+        onClose={() => setPickingSession(null)}
+        title={`SMS Voice-Guided Picking — ${pickingSession?.invoiceNumber || ''}`}
+        size="xl"
+      >
+        {pickingSession && (
+          <SmsPickingPanel
+            session={pickingSession}
+            onSessionUpdated={(updated) => setPickingSession(updated)}
+          />
         )}
       </Modal>
     </div>

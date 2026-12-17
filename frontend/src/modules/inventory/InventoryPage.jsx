@@ -144,6 +144,16 @@ export function InventoryPage({ embedded = false }) {
       ),
     },
     {
+      key: 'position',
+      label: 'Position',
+      render: (r) =>
+        r.position ? (
+          <Badge tone="neutral">{r.position}</Badge>
+        ) : (
+          <span className="text-xs" style={{ color: 'var(--color-ink-muted)' }}>—</span>
+        ),
+    },
+    {
       key: 'availableQty',
       label: 'Available',
       align: 'right',
